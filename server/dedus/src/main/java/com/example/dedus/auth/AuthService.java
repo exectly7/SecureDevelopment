@@ -6,9 +6,11 @@ import com.example.dedus.auth.exeption.InvalidPasswordException;
 import com.example.dedus.auth.request.LoginRequest;
 import com.example.dedus.auth.request.RegisterRequest;
 import com.example.dedus.auth.request.VerifyEmailRequest;
+import com.example.dedus.auth.smtp.VerificationMailSender;
 import com.example.dedus.auth.verification.EmailVerificationCodeRepository;
 import com.example.dedus.user.*;
 import jakarta.transaction.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.example.dedus.auth.verification.EmailVerificationCode;
@@ -30,13 +32,15 @@ public class AuthService {
     private final JwtService jwtService;
     private static final long CODE_LIFETIME_SECONDS = 600;
     private static final long RESEND_COOLDOWN_SECONDS = 60;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
-                       EmailVerificationCodeRepository emailVerificationCodeRepository) {
+                       EmailVerificationCodeRepository emailVerificationCodeRepository, ApplicationEventPublisher eventPublisher) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.emailVerificationCodeRepository = emailVerificationCodeRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -51,14 +55,7 @@ public class AuthService {
         );
         userRepository.save(user);
 
-        String rawCode = String.format(Locale.ROOT, "%06d",
-                CODE_RANDOM.nextInt(1_000_000));
-
-        emailVerificationCodeRepository.save(new EmailVerificationCode(
-                user,
-                passwordEncoder.encode(rawCode),
-                Instant.now().plusSeconds(600)
-        ));
+        issueVerificationCode(user, null, Instant.now());
     }
 
     @Transactional
@@ -143,6 +140,9 @@ public class AuthService {
         } else {
             currentCode.replaceCode(codeHash, expiresAt);
         }
+        eventPublisher.publishEvent(
+                new VerificationMailSender.CodeIssued(user.getEmail(), rawCode)
+        );
     }
 
 }
