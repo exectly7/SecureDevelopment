@@ -5,6 +5,8 @@ import com.example.dedus.user.User;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 
+import java.time.Instant;
+
 @Entity
 @Table(name = "repair_orders")
 public class RepairOrder {
@@ -14,19 +16,36 @@ public class RepairOrder {
     private int id;
 
     @NotNull
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "client_id", nullable = false)
     private User client;
 
     @NotNull
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "device_id", nullable = false)
     private Device device;
 
     @NotNull
-    @Column(name = "repair_status")
+    @Column(name = "repair_status", nullable = false)
     @Enumerated(value = EnumType.STRING)
     private RepairStatus repairStatus;
 
+    @Column(name = "description")
     private String description;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    protected RepairOrder() {
+    }
+
+    public RepairOrder(User client, Device device, String description) {
+        this.client = client;
+        this.device = device;
+        this.description = description;
+        this.repairStatus = RepairStatus.DIAGNOSING;
+        this.createdAt = Instant.now();
+    }
 
     public int getId() {
         return id;
@@ -46,5 +65,18 @@ public class RepairOrder {
 
     public String getDescription() {
         return description;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    void updateIntake(String model, String description) {
+        device.changeModel(model);
+        this.description = description;
+    }
+
+    void changeClient(User client) {
+        this.client = client;
     }
 }
