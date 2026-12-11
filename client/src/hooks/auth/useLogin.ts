@@ -1,23 +1,22 @@
-import {useState} from "react";
+import {useContext, useState} from "react";
 import HttpError from "../../scripts/api/httpError.ts";
 import {login, type LoginData} from "../../scripts/auth/login.ts";
-
-
-type LoginState =
-    | { status: 'idle' }
-    | { status: 'pending' }
-    | { status: 'success' }
-    | { status: 'error'; message: string }
+import type {FetchState} from "./fetchState.ts";
+import {AuthContext, type AuthState} from "../../components/auth/AuthProvider.tsx";
 
 export default function useLogin() {
-    const [state, setState] = useState<LoginState>({status: 'idle'});
+    const [state, setState] = useState<FetchState>({status: 'idle'});
+    const auth = useContext(AuthContext);
+
+    const saveToken = parseAuth(auth);
 
     async function submit(data: LoginData) {
         setState({status: 'pending'});
 
         try {
-            // TODO: dont lose reposnse and get JWT here
-            await login(data)
+            const {token} = await login(data);
+
+            saveToken(token);
 
             setState({status: 'success'});
             return true;
@@ -39,4 +38,12 @@ export default function useLogin() {
     }
 
     return {submit, state};
+}
+
+function parseAuth(auth: AuthState | null) {
+    if (auth === null) {
+        throw new Error("useLogin must be used inside AuthProvider");
+    }
+
+    return auth.login;
 }

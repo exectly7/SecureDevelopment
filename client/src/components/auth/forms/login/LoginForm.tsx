@@ -3,6 +3,7 @@ import {Link, useNavigate} from "react-router";
 import AuthFormField from "../AuthFormField.tsx";
 import useLogin from "../../../../hooks/auth/useLogin.ts";
 import "../AuthForm.css";
+import AuthErrorLabel from "../AuthErrorLabel.tsx";
 
 export default function LoginForm() {
     const [email, setEmail] = useState("");
@@ -39,7 +40,7 @@ export default function LoginForm() {
                 Показать пароль
             </label>
 
-            {state.status === "error" && <label className="auth-form__error-message">{state.message}</label>}
+            <AuthErrorLabel state={state}/>
 
             <button className="auth-form__submit-button"
                     disabled={email.length === 0 || password.length === 0 || state.status === "pending"}>Зарегистрироваться

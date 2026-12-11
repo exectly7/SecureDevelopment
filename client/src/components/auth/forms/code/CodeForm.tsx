@@ -1,12 +1,15 @@
 import {useState} from "react";
 import CodeInput from "./CodeInput.tsx";
 import "../AuthForm.css";
+import useCode from "../../../../hooks/auth/useCode.ts";
+import AuthErrorLabel from "../AuthErrorLabel.tsx";
 
 export default function CodeForm({email}: { email: string }) {
     const [code, setCode] = useState("");
+    const {submit, state} = useCode();
 
     function handleSendCode() {
-
+        submit
     }
 
     return (
@@ -15,7 +18,7 @@ export default function CodeForm({email}: { email: string }) {
 
             <CodeInput value={code} setValue={setCode}></CodeInput>
 
-            {/*{state.status === "error" && <label className="auth-form__error-message">{state.message}</label>}*/}
+            <AuthErrorLabel state={state}/>
 
             <button className="auth-form__submit-button"
                     disabled={code.length === 0}>Зарегистрироваться
