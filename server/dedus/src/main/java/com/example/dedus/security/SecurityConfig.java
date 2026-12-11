@@ -44,9 +44,7 @@ public class SecurityConfig {
         .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/*").permitAll()
                 .requestMatchers("/api/user/*/roles/*").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/orders", "/api/orders/*").authenticated()
-                .requestMatchers(HttpMethod.POST, "/api/orders").authenticated()
-                .requestMatchers(HttpMethod.PUT, "/api/orders/*/intake", "/api/orders/*/client").authenticated()
+                .requestMatchers("/api/orders", "/api/orders/**").authenticated()
                 .anyRequest().denyAll())
         .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
 

@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.Instant;
+import java.util.Set;
 
 @Entity
 @Table(name = "repair_orders")
@@ -35,6 +36,12 @@ public class RepairOrder {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    private Set<RepairWork> repairWorks;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    private Set<Component> components;
 
     protected RepairOrder() {
     }
@@ -78,5 +85,17 @@ public class RepairOrder {
 
     void changeClient(User client) {
         this.client = client;
+    }
+
+    void setRepairWorks(Set<RepairWork> repairWorks) {
+        this.repairWorks = repairWorks;
+    }
+
+    void setComponents(Set<Component> components) {
+        this.components = components;
+    }
+
+    void finishDiagnosis() {
+        this.repairStatus = RepairStatus.WAITING_FOR_CLIENT;
     }
 }
