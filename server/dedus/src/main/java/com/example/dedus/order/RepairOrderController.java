@@ -86,6 +86,15 @@ public class RepairOrderController {
         return service.updateClient(actorId(jwt), orderId, request.clientId());
     }
 
+    @PutMapping("/{orderId}/proposal")
+    public void finishDiagnosis(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable int orderId,
+            @Valid @RequestBody RepairInfoRequest request
+    ) {
+        service.finishDiagnosis(actorId(jwt), orderId, request.repairWorksIds(), request.componentsIds());
+    }
+
     private long actorId(Jwt jwt) {
         try {
             return Long.parseLong(jwt.getSubject());
