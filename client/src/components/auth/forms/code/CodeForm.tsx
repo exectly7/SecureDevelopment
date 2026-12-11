@@ -3,7 +3,7 @@ import CodeInput from "./CodeInput.tsx";
 import "../AuthForm.css";
 import useVerifyEmail from "../../../../hooks/auth/useVerifyEmail.ts";
 import AuthErrorLabel from "../AuthErrorLabel.tsx";
-import {Link, useNavigate} from "react-router";
+import {useNavigate} from "react-router";
 import useResendCode from "../../../../hooks/auth/useResendCode.ts";
 
 export default function CodeForm({email}: { email: string }) {

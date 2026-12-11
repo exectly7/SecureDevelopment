@@ -1,7 +1,6 @@
 import AuthFormField from "../AuthFormField.tsx";
 import {useState} from "react";
 import "../AuthForm.css";
-import AuthErrorLabel from "../AuthErrorLabel.tsx";
 
 export default function ForgetForm() {
     const [email, setEmail] = useState("");
