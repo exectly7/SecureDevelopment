@@ -1,0 +1,28 @@
+.code-input__wrapper {
+    display: flex;
+    flex-flow: row nowrap;
+
+    justify-content: space-around;
+
+    gap: 1rem;
+}
+
+.code-input__input {
+    font-size: var(--text-lg);
+
+    flex: 1 1 0;
+    width: 0;
+
+    padding: 0.25rem;
+    border-radius: 0;
+    border: none;
+
+    background: var(--color-secondary);
+    /*TODO: hz kostyl ispravit*/
+    /*box-shadow: 0 0 0 1px var(--color-text-muted);*/
+}
+
+.code-input__input:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--color-text-muted);
+}

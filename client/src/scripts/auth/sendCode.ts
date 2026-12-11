@@ -1,7 +1,7 @@
 import {sendUnauthorizedRequest} from "../api/request.ts";
 
-type ResendCodeData = {
-
+export type ResendCodeData = {
+    email: string,
 }
 
 export async function resendCode(data: ResendCodeData) {

@@ -1,16 +1,18 @@
-import {register, type RegisterData} from "../../scripts/auth/register.ts";
 import {useState} from "react";
 import HttpError from "../../scripts/api/httpError.ts";
 import type {FetchState} from "./fetchState.ts";
+import {verifyEmail, type VerifyEmailData} from "../../scripts/auth/verifyEmail.ts";
 
-export default function useCode() {
+
+
+export default function useVerifyEmail() {
     const [state, setState] = useState<FetchState>({status: 'idle'});
 
-    async function submit(data: RegisterData) {
+    async function submit(data: VerifyEmailData) {
         setState({status: 'pending'});
 
         try {
-            await register(data)
+            await verifyEmail(data)
 
             setState({status: 'success'});
             return true;
