@@ -35,9 +35,10 @@ export default function CodeForm({email}: { email: string }) {
             <CodeInput digits={digits} setDigits={setDigits}></CodeInput>
 
             <AuthErrorLabel state={verifyState}/>
+            <AuthErrorLabel state={resendState}/>
 
             <button className="auth-form__submit-button"
-                    disabled={digits.length === 0}>Подтвердить почту
+                    disabled={digits.some(digit => digit === "")}>Подтвердить почту
             </button>
 
             <div className="auth-form__link-block">
