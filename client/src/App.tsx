@@ -6,20 +6,23 @@ import AuthLayout from "./pages/auth/AuthLayout.tsx";
 import LoginPage from "./pages/auth/LoginPage.tsx";
 import CodePage from "./pages/auth/CodePage.tsx";
 import ForgetPage from "./pages/auth/ForgetPage.tsx";
+import AuthProvider from "./components/auth/AuthProvider.tsx";
 
 function App() {
     return (
-        <Routes>
-            <Route element={<CommonLayout/>}>
-                <Route index element={<HomePage/>}/>
-            </Route>
-            <Route element={<AuthLayout/>}>
-                <Route path="login" element={<LoginPage/>}/>
-                <Route path="register" element={<RegisterPage/>}/>
-                <Route path="code" element={<CodePage/>}/>
-                <Route path="forget" element={<ForgetPage/>}/>
-            </Route>
-        </Routes>
+        <AuthProvider>
+            <Routes>
+                <Route element={<CommonLayout/>}>
+                    <Route index element={<HomePage/>}/>
+                </Route>
+                <Route element={<AuthLayout/>}>
+                    <Route path="login" element={<LoginPage/>}/>
+                    <Route path="register" element={<RegisterPage/>}/>
+                    <Route path="code" element={<CodePage/>}/>
+                    <Route path="forget" element={<ForgetPage/>}/>
+                </Route>
+            </Routes>
+        </AuthProvider>
     )
 }
 

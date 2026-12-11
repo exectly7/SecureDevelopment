@@ -1,16 +1,11 @@
 import {register, type RegisterData} from "../../scripts/auth/register.ts";
 import {useState} from "react";
 import HttpError from "../../scripts/api/httpError.ts";
+import type {FetchState} from "./fetchState.ts";
 
-
-type RegisterState =
-    | { status: 'idle' }
-    | { status: 'pending' }
-    | { status: 'success' }
-    | { status: 'error'; message: string }
 
 export default function useRegister() {
-    const [state, setState] = useState<RegisterState>({status: 'idle'});
+    const [state, setState] = useState<FetchState>({status: 'idle'});
 
     async function submit(data: RegisterData) {
         setState({status: 'pending'});

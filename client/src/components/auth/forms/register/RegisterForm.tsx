@@ -6,6 +6,7 @@ import useRegister from "../../../../hooks/auth/useRegister.ts";
 import RegisterPasswordInput from "./RegisterPasswordInput.tsx";
 import {getPasswordChecks} from "./validateRegisterPassword.ts";
 import RegisterPasswordChecker from "./RegisterPasswordChecker.tsx";
+import AuthErrorLabel from "../AuthErrorLabel.tsx";
 
 export default function RegisterForm() {
     const [email, setEmail] = useState("");
@@ -50,7 +51,7 @@ export default function RegisterForm() {
 
             <RegisterPasswordChecker checks={passwordChecks}/>
 
-            {state.status === "error" && <label className="auth-form__error-message">{state.message}</label>}
+            <AuthErrorLabel state={state}/>
 
             <button className="auth-form__submit-button"
                     disabled={!isPasswordValid || state.status === "pending"}>Зарегистрироваться

@@ -73,3 +73,12 @@
     color: var(--color-error);
     font-size: var(--text-sm);
 }
+
+.auth-form__side-button {
+    color: var(--color-on-secondary);
+    background-color: inherit;
+}
+
+.auth-form__side-button:hover {
+    color: var(--color-on-secondary-hover);
+}
