@@ -109,20 +109,25 @@ public class RepairOrder {
         return decision;
     }
 
-    public void publishProposal(Set<RepairWork> works, Set<Component> components, RepairProposal proposal) {
+    public boolean publishProposal(Set<RepairWork> works, Set<Component> components, RepairProposal proposal) {
         if (proposal.equals(this.proposal)) {
-            return;
+            return false;
         }
         this.repairWorks = works;
         this.components = components;
         this.proposal = proposal;
         this.proposalVersion = proposalVersion == null ? 1L : proposalVersion + 1;
         this.repairStatus = RepairStatus.WAITING_FOR_CLIENT;
+        return true;
     }
 
     public void recordDecision(RepairDecision decision) {
         this.decision = decision;
         this.repairStatus = decision == RepairDecision.ACCEPT
                 ? RepairStatus.REPAIRING : RepairStatus.CANCELLED;
+    }
+
+    public void completeRepair() {
+        this.repairStatus = RepairStatus.READY;
     }
 }

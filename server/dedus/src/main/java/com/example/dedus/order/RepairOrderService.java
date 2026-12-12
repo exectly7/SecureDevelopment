@@ -4,7 +4,11 @@ import com.example.dedus.order.model.Component;
 import com.example.dedus.order.model.RepairDecision;
 import com.example.dedus.order.model.RepairOrder;
 import com.example.dedus.order.model.RepairProposal;
+import com.example.dedus.order.model.RepairStatus;
 import com.example.dedus.order.model.RepairWork;
+import com.example.dedus.order.notification.NotificationType;
+import com.example.dedus.order.notification.OrderNotification;
+import com.example.dedus.order.notification.OrderNotificationRepository;
 import com.example.dedus.order.repository.ComponentRepository;
 import com.example.dedus.order.repository.RepairOrderRepository;
 import com.example.dedus.order.repository.RepairWorkRepository;
@@ -47,19 +51,22 @@ public class RepairOrderService {
     private final UserRepository users;
     private final RepairWorkRepository works;
     private final ComponentRepository components;
+    private final OrderNotificationRepository notifications;
 
     public RepairOrderService(
             RepairOrderRepository orders,
             DeviceRepository devices,
             UserRepository users,
             RepairWorkRepository works,
-            ComponentRepository components
+            ComponentRepository components,
+            OrderNotificationRepository notifications
     ) {
         this.orders = orders;
         this.devices = devices;
         this.users = users;
         this.works = works;
         this.components = components;
+        this.notifications = notifications;
     }
 
     public List<RepairClientResponse> listClients(long actorId, String email, int page) {
@@ -157,7 +164,11 @@ public class RepairOrderService {
             throw newOrderException(HttpStatus.BAD_REQUEST, "INVALID_PROPOSAL_PRICE",
                     "Проверьте цены. Итог не может быть ниже суммы работ и деталей с учётом количества");
         }
-        order.publishProposal(repairWorks, componentsSet, proposal);
+        var event = order.getRepairStatus() == DIAGNOSING
+                ? NotificationType.DIAGNOSIS_COMPLETED : NotificationType.PROPOSAL_CHANGED;
+        if (order.publishProposal(repairWorks, componentsSet, proposal)) {
+            notifications.save(new OrderNotification(order, event));
+        }
     }
 
     private Map<Integer, Integer> quantitiesById(List<RepairInfoRequest.Item> items) {
@@ -195,6 +206,22 @@ public class RepairOrderService {
                     "Решение по заявке уже нельзя изменить");
         }
         order.recordDecision(decision);
+        return RepairOrderDetails.from(order);
+    }
+
+    @Transactional
+    public RepairOrderDetails completeRepair(long actorId, int orderId) {
+        requireRole(actorId, ENGINEER);
+        RepairOrder order = orders.findByIdForUpdate(orderId).orElseThrow(this::orderNotFound);
+        RepairStatus status = order.getRepairStatus();
+        if (status == RepairStatus.READY || status == RepairStatus.CANCELLED) {
+            throw newOrderException(HttpStatus.CONFLICT, "ORDER_CLOSED", "Заявка уже закрыта");
+        }
+        if (status != RepairStatus.REPAIRING) {
+            throw newOrderException(HttpStatus.CONFLICT, "REPAIR_NOT_STARTED", "Ремонт ещё не начат");
+        }
+        order.completeRepair();
+        notifications.save(new OrderNotification(order, NotificationType.REPAIR_COMPLETED));
         return RepairOrderDetails.from(order);
     }
 

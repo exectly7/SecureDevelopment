@@ -2,6 +2,7 @@ package com.example.dedus.order;
 
 import com.example.dedus.auth.JwtService;
 import com.example.dedus.device.DeviceRepository;
+import com.example.dedus.order.notification.OrderNotificationSender;
 import com.example.dedus.order.repository.RepairOrderRepository;
 import com.example.dedus.user.User;
 import com.example.dedus.user.UserRepository;
@@ -12,6 +13,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -31,8 +37,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"orders.mail.initial-delay=1h", "orders.mail.retry-delay=0s", "orders.mail.max-attempts=2"})
 class RepairOrderApiTests {
+    @MockitoBean
+    private JavaMailSender mailSender;
+    @Autowired
+    private OrderNotificationSender notificationSender;
     private static final String ORDERS = "/api/orders";
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -270,6 +281,8 @@ class RepairOrderApiTests {
         var result = json(send("POST", decisionPath, owner, decline), 200);
         assertEquals("CANCELLED", result.get("status").stringValue());
         assertEquals("DECLINE", result.get("decision").stringValue());
+        var closed = json(send("POST", path + "/complete", engineer, null), 409);
+        assertEquals("ORDER_CLOSED", closed.get("code").stringValue());
         assertEquals(result, json(send("GET", path, owner, null), 200));
     }
 
@@ -304,6 +317,77 @@ class RepairOrderApiTests {
         assertEquals(3, json(send("GET", path, owner, null), 200).get("proposalVersion").asLong());
         jdbc.update("update components set price = ? where id = ?", Long.MAX_VALUE, id);
         assertEquals(400, send("PUT", publish, engineer, fewer).statusCode());
+    }
+
+    @Test
+    void onlyEngineerCanCompleteAnActiveRepairOnce() throws Exception {
+        User admin = user(ADMIN, true);
+        User owner = user(CLIENT, true);
+        User engineer = user(ENGINEER, true);
+        String path = ORDERS + "/" + create(admin, owner);
+        String complete = path + "/complete";
+        assertEquals(401, send("POST", complete, null, null).statusCode());
+        assertEquals(404, send("POST", ORDERS + "/" + Integer.MAX_VALUE + "/complete", engineer, null).statusCode());
+        var early = json(send("POST", complete, engineer, null), 409);
+        assertEquals("REPAIR_NOT_STARTED", early.get("code").stringValue());
+        String proposal = """
+                {"repairWorksIds":[],"componentsIds":[],"diagnosis":"Inspection","estimatedDays":1}
+                """;
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        assertEquals(409, send("POST", complete, engineer, null).statusCode());
+        String accept = """
+                {"decision":"ACCEPT","proposalVersion":1}
+                """;
+        json(send("POST", path + "/decision", owner, accept), 200);
+        for (User actor : new User[]{owner, admin, user(SUPERUSER, true)}) {
+            assertEquals(403, send("POST", complete, actor, null).statusCode());
+        }
+        var ready = json(send("POST", complete, engineer, null), 200);
+        assertEquals("READY", ready.get("status").stringValue());
+        assertEquals("ACCEPT", ready.get("decision").stringValue());
+        var repeated = json(send("POST", complete, engineer, null), 409);
+        assertEquals("ORDER_CLOSED", repeated.get("code").stringValue());
+        assertEquals(ready, json(send("GET", path, owner, null), 200));
+    }
+
+    @Test
+    void notificationsFollowActualChangesAndRetryIndependently() throws Exception {
+        User owner = user(CLIENT, true);
+        User engineer = user(ENGINEER, true);
+        int orderId = create(user(ADMIN, true), owner);
+        String path = ORDERS + "/" + orderId;
+        String proposal = """
+                {"repairWorksIds":[],"componentsIds":[],"diagnosis":"Private result","estimatedDays":1}
+                """;
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal.replace("Days\":1", "Days\":2")).statusCode());
+        json(send("POST", path + "/decision", owner, "{\"decision\":\"ACCEPT\",\"proposalVersion\":2}"), 200);
+        json(send("POST", path + "/complete", engineer, null), 200);
+        assertEquals(3, jdbc.queryForObject("select count(*) from order_notifications where order_id = ?",
+                Integer.class, orderId));
+
+        org.mockito.Mockito.doThrow(new MailSendException("offline")).doNothing()
+                .when(mailSender).send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
+        for (int attempt = 0; attempt < 4; attempt++) {
+            // Ставим задания этой заявки перед заданиями других тестов.
+            jdbc.update("""
+                    update order_notifications set next_attempt_at = timestamp '2000-01-01'
+                    where order_id = ? and status = 'PENDING'
+                    """, orderId);
+            notificationSender.sendNext();
+        }
+        var messages = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        org.mockito.Mockito.verify(mailSender, org.mockito.Mockito.times(4)).send(messages.capture());
+        for (var message : messages.getAllValues()) {
+            assertEquals(owner.getEmail(), message.getTo()[0]);
+            assertFalse(message.getText().contains("Private result"));
+            assertFalse(message.getText().contains("ThinkPad"));
+        }
+        assertEquals(3, jdbc.queryForObject("""
+                select count(*) from order_notifications where order_id = ? and status = 'SENT'
+                """, Integer.class, orderId));
+        assertEquals("READY", json(send("GET", path, owner, null), 200).get("status").stringValue());
     }
 
     private User user(UserRole role, boolean verified) {

@@ -107,6 +107,12 @@ public class RepairOrderController {
         return service.decide(actorId(jwt), orderId, request.decision(), request.proposalVersion());
     }
 
+    @PostMapping("/{orderId}/complete")
+    public RepairOrderDetails completeRepair(@AuthenticationPrincipal Jwt jwt,
+                                             @PathVariable @Positive int orderId) {
+        return service.completeRepair(actorId(jwt), orderId);
+    }
+
     private long actorId(Jwt jwt) {
         try {
             return Long.parseLong(jwt.getSubject());
