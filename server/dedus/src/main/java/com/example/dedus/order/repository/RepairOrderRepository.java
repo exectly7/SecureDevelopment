@@ -1,5 +1,7 @@
-package com.example.dedus.order;
+package com.example.dedus.order.repository;
 
+import com.example.dedus.order.model.RepairOrder;
+import com.example.dedus.order.model.RepairStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -28,4 +30,7 @@ public interface RepairOrderRepository extends JpaRepository<RepairOrder, Intege
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from RepairOrder o where o.id = :id")
     Optional<RepairOrder> findByIdForUpdate(@Param("id") int id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<RepairOrder> findForUpdateByIdAndClient_Id(int id, long clientId);
 }

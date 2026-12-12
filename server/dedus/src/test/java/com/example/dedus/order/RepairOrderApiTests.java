@@ -2,6 +2,7 @@ package com.example.dedus.order;
 
 import com.example.dedus.auth.JwtService;
 import com.example.dedus.device.DeviceRepository;
+import com.example.dedus.order.repository.RepairOrderRepository;
 import com.example.dedus.user.User;
 import com.example.dedus.user.UserRepository;
 import com.example.dedus.user.UserRole;
@@ -199,6 +200,110 @@ class RepairOrderApiTests {
         } finally {
             jdbc.execute("alter table repair_orders drop constraint repair_order_test_failure");
         }
+    }
+
+    @Test
+    void ownerSeesPublishedTermsAndCanAcceptOnlyTheCurrentVersion() throws Exception {
+        User owner = user(CLIENT, true);
+        User engineer = user(ENGINEER, true);
+        int id = create(user(ADMIN, true), owner);
+        String path = ORDERS + "/" + id;
+        String accept = """
+                {"decision":"ACCEPT","proposalVersion":1}
+                """;
+        assertEquals(409, send("POST", path + "/decision", owner, accept).statusCode());
+        jdbc.update("insert into repair_works (id, description, price) values (?, 'Replacement', 500)", id);
+        jdbc.update("insert into components (id, description, price) values (?, 'Battery', 1500)", id);
+        String proposal = """
+                {"repairWorksIds":[%d],"componentsIds":[%d],"diagnosis":"Bad battery","estimatedDays":2}
+                """.formatted(id, id);
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        jdbc.update("update components set price = 1800 where id = ?", id);
+        var details = json(send("GET", path, owner, null), 200);
+        assertEquals(id, details.get("id").asInt());
+        assertEquals(1, details.get("proposalVersion").asLong());
+        var terms = details.get("proposal");
+        assertEquals("Bad battery", terms.get("diagnosis").stringValue());
+        assertEquals(2, terms.get("estimatedDays").asInt());
+        assertEquals(2000, terms.get("totalPrice").asLong());
+        assertEquals(500, terms.get("repairWorks").get(0).get("price").asLong());
+        assertEquals(1500, terms.get("components").get(0).get("price").asLong());
+        assertEquals(1, terms.get("components").get(0).get("quantity").asInt());
+
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        var stale = json(send("POST", path + "/decision", owner, accept), 409);
+        assertEquals("STALE_PROPOSAL", stale.get("code").stringValue());
+        var updated = json(send("GET", path, owner, null), 200);
+        assertEquals(2, updated.get("proposalVersion").asLong());
+        assertEquals(2300, updated.get("proposal").get("totalPrice").asLong());
+        String current = """
+                {"decision":"ACCEPT","proposalVersion":2}
+                """;
+        var result = json(send("POST", path + "/decision", owner, current), 200);
+        assertEquals("REPAIRING", result.get("status").stringValue());
+        assertEquals(result, json(send("POST", path + "/decision", owner, current), 200));
+        assertEquals(409, send("POST", path + "/decision", owner, current.replace("ACCEPT", "DECLINE")).statusCode());
+        assertEquals(409, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        assertEquals(result, json(send("GET", path, owner, null), 200));
+    }
+
+    @Test
+    void onlyOwnerCanDeclinePublishedProposal() throws Exception {
+        User owner = user(CLIENT, true);
+        User engineer = user(ENGINEER, true);
+        String path = ORDERS + "/" + create(user(ADMIN, true), owner);
+        String proposal = """
+                {"repairWorksIds":[],"componentsIds":[],"diagnosis":"Inspection","estimatedDays":1}
+                """;
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        String decisionPath = path + "/decision";
+        String decline = """
+                {"decision":"DECLINE","proposalVersion":1}
+                """;
+        assertEquals(401, send("POST", decisionPath, null, decline).statusCode());
+        assertEquals(403, send("POST", decisionPath, engineer, decline).statusCode());
+        assertEquals(404, send("POST", decisionPath, user(CLIENT, true), decline).statusCode());
+        assertEquals(400, send("POST", decisionPath, owner, "{}").statusCode());
+        assertEquals(400, send("POST", decisionPath, owner, decline.replace("\"DECLINE\"", "0")).statusCode());
+        assertEquals(400, send("POST", decisionPath, owner, decline.replace("DECLINE", "OTHER")).statusCode());
+        var result = json(send("POST", decisionPath, owner, decline), 200);
+        assertEquals("CANCELLED", result.get("status").stringValue());
+        assertEquals("DECLINE", result.get("decision").stringValue());
+        assertEquals(result, json(send("GET", path, owner, null), 200));
+    }
+
+    @Test
+    void priceCoversAllUnitsAndChangesRequireNewConsent() throws Exception {
+        User owner = user(CLIENT, true);
+        User engineer = user(ENGINEER, true);
+        int id = create(user(ADMIN, true), owner);
+        String path = ORDERS + "/" + id;
+        String publish = path + "/proposal";
+        jdbc.update("insert into repair_works (id, description, price) values (?, 'Install', 500)", id);
+        jdbc.update("insert into components (id, description, price) values (?, 'RAM', 1500)", id);
+        String proposal = """
+                {"repairWorks":[{"id":%d,"quantity":2}],"components":[{"id":%d,"quantity":3}],
+                 "diagnosis":"Memory fault","estimatedDays":1,"totalPrice":5500}
+                """.formatted(id, id);
+        var low = json(send("PUT", publish, engineer, proposal.replace("5500", "5499")), 400);
+        assertEquals("INVALID_PROPOSAL_PRICE", low.get("code").stringValue());
+        assertEquals(400, send("PUT", publish, engineer, proposal.replace("\"quantity\":2", "\"quantity\":0")).statusCode());
+        assertEquals(200, send("PUT", publish, engineer, proposal).statusCode());
+        String markup = proposal.replace("5500", "6000");
+        assertEquals(200, send("PUT", publish, engineer, markup).statusCode());
+        var result = json(send("GET", path, owner, null), 200);
+        assertEquals(2, result.get("proposalVersion").asLong());
+        var terms = result.get("proposal");
+        assertEquals(6000, terms.get("totalPrice").asLong());
+        assertEquals(2, terms.get("repairWorks").get(0).get("quantity").asInt());
+        assertEquals(3, terms.get("components").get(0).get("quantity").asInt());
+        assertEquals(1500, terms.get("components").get(0).get("price").asLong());
+        String fewer = markup.replace("\"quantity\":3", "\"quantity\":2");
+        assertEquals(200, send("PUT", publish, engineer, fewer).statusCode());
+        assertEquals(3, json(send("GET", path, owner, null), 200).get("proposalVersion").asLong());
+        jdbc.update("update components set price = ? where id = ?", Long.MAX_VALUE, id);
+        assertEquals(400, send("PUT", publish, engineer, fewer).statusCode());
     }
 
     private User user(UserRole role, boolean verified) {

@@ -1,9 +1,7 @@
-package com.example.dedus.order;
+package com.example.dedus.order.repository;
 
-import org.springframework.data.domain.Limit;
+import com.example.dedus.order.model.Component;
 import org.springframework.data.jpa.repository.JpaRepository;
-
-import java.util.List;
 
 public interface ComponentRepository extends JpaRepository<Component, Integer> {
 

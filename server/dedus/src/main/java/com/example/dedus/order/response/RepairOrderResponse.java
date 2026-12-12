@@ -1,5 +1,7 @@
-package com.example.dedus.order;
+package com.example.dedus.order.response;
 
+import com.example.dedus.order.model.RepairOrder;
+import com.example.dedus.order.model.RepairStatus;
 import java.time.Instant;
 
 public record RepairOrderResponse(
@@ -10,7 +12,7 @@ public record RepairOrderResponse(
         RepairStatus status,
         Instant createdAt
 ) {
-    static RepairOrderResponse from(RepairOrder order) {
+    public static RepairOrderResponse from(RepairOrder order) {
         return new RepairOrderResponse(order.getId(), order.getClient().getId(),
                 order.getDevice().getModel(), order.getDescription(),
                 order.getRepairStatus(), order.getCreatedAt());

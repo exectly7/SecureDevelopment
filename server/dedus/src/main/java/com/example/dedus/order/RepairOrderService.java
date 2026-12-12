@@ -1,5 +1,17 @@
 package com.example.dedus.order;
 
+import com.example.dedus.order.model.Component;
+import com.example.dedus.order.model.RepairDecision;
+import com.example.dedus.order.model.RepairOrder;
+import com.example.dedus.order.model.RepairProposal;
+import com.example.dedus.order.model.RepairWork;
+import com.example.dedus.order.repository.ComponentRepository;
+import com.example.dedus.order.repository.RepairOrderRepository;
+import com.example.dedus.order.repository.RepairWorkRepository;
+import com.example.dedus.order.request.RepairInfoRequest;
+import com.example.dedus.order.response.RepairClientResponse;
+import com.example.dedus.order.response.RepairOrderDetails;
+import com.example.dedus.order.response.RepairOrderResponse;
 import com.example.dedus.device.Device;
 import com.example.dedus.device.DeviceRepository;
 import com.example.dedus.user.User;
@@ -12,12 +24,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import static com.example.dedus.order.RepairStatus.DIAGNOSING;
+import static com.example.dedus.order.model.RepairStatus.DIAGNOSING;
+import static com.example.dedus.order.model.RepairStatus.WAITING_FOR_CLIENT;
 import static com.example.dedus.user.UserRole.ADMIN;
 import static com.example.dedus.user.UserRole.CLIENT;
 import static com.example.dedus.user.UserRole.ENGINEER;
@@ -81,7 +96,7 @@ public class RepairOrderService {
                 .toList();
     }
 
-    public RepairOrderResponse getOrder(long actorId, int orderId) {
+    public RepairOrderDetails getOrder(long actorId, int orderId) {
         Set<UserRole> roles = loadRoles(actorId);
         Optional<RepairOrder> visibleOrder;
         if (roles.contains(ENGINEER)) {
@@ -95,7 +110,7 @@ public class RepairOrderService {
         } else {
             throw accessDenied();
         }
-        return RepairOrderResponse.from(visibleOrder.orElseThrow(this::orderNotFound));
+        return RepairOrderDetails.from(visibleOrder.orElseThrow(this::orderNotFound));
     }
 
     @Transactional
@@ -113,26 +128,74 @@ public class RepairOrderService {
     }
 
     @Transactional
-    public void finishDiagnosis(
-            long actorId,
-            int orderId,
-            List<Integer> repairWorksIds,
-            List<Integer> componentsIds
-    ) {
+    public void publishProposal(long actorId, int orderId, RepairInfoRequest request) {
         requireRole(actorId, ENGINEER);
-        RepairOrder order = requireStatus(orderId, DIAGNOSING);
-        Set<RepairWork> repairWorks = new HashSet<>(works.findAllById(repairWorksIds));
-        Set<Component> componentsSet = new HashSet<>(components.findAllById(componentsIds));
-        if (
-                repairWorks.size() != repairWorksIds.size() ||
-                componentsSet.size() != componentsIds.size()
-        ) {
+        RepairOrder order = orders.findByIdForUpdate(orderId).orElseThrow(this::orderNotFound);
+        if (order.getRepairStatus() != DIAGNOSING && order.getRepairStatus() != WAITING_FOR_CLIENT) {
+            throw newOrderException(HttpStatus.CONFLICT, "PROPOSAL_CLOSED",
+                    "Условия ремонта уже нельзя изменить");
+        }
+        var workQuantities = quantitiesById(request.repairWorks());
+        var componentQuantities = quantitiesById(request.components());
+        Set<RepairWork> repairWorks = new HashSet<>(works.findAllById(workQuantities.keySet()));
+        Set<Component> componentsSet = new HashSet<>(components.findAllById(componentQuantities.keySet()));
+        if (repairWorks.size() != workQuantities.size() || componentsSet.size() != componentQuantities.size()) {
             throw newOrderException(HttpStatus.BAD_REQUEST, "UNKNOWN_PROPOSAL_ITEM",
                     "Одна или несколько работ или деталей не найдены");
         }
-        order.setRepairWorks(repairWorks);
-        order.setComponents(componentsSet);
-        order.finishDiagnosis();
+        RepairProposal proposal;
+        try {
+            var workItems = repairWorks.stream()
+                    .map(work -> work.snapshot(workQuantities.get(work.getId())))
+                    .toList();
+            var componentItems = componentsSet.stream()
+                    .map(component -> component.snapshot(componentQuantities.get(component.getId())))
+                    .toList();
+            proposal = RepairProposal.snapshot(request.diagnosis(), request.estimatedDays(),
+                    workItems, componentItems, request.totalPrice());
+        } catch (IllegalArgumentException | ArithmeticException ex) {
+            throw newOrderException(HttpStatus.BAD_REQUEST, "INVALID_PROPOSAL_PRICE",
+                    "Проверьте цены. Итог не может быть ниже суммы работ и деталей с учётом количества");
+        }
+        order.publishProposal(repairWorks, componentsSet, proposal);
+    }
+
+    private Map<Integer, Integer> quantitiesById(List<RepairInfoRequest.Item> items) {
+        Map<Integer, Integer> quantities = new HashMap<>();
+        for (var item : items) {
+            if (quantities.putIfAbsent(item.id(), item.quantity()) != null) {
+                throw newOrderException(HttpStatus.BAD_REQUEST, "DUPLICATE_PROPOSAL_ITEM",
+                        "Укажите количество в одной позиции вместо повторения ID");
+            }
+        }
+        return quantities;
+    }
+
+    @Transactional
+    public RepairOrderDetails decide(long actorId, int orderId, RepairDecision decision, long version) {
+        requireRole(actorId, CLIENT);
+        RepairOrder order = orders.findForUpdateByIdAndClient_Id(orderId, actorId)
+                .orElseThrow(this::orderNotFound);
+
+        RepairProposal proposal = order.getProposal();
+        if (proposal == null || proposal.diagnosis() == null || proposal.diagnosis().isBlank()
+                || proposal.estimatedDays() == null) {
+            throw newOrderException(HttpStatus.CONFLICT, "PROPOSAL_NOT_AVAILABLE",
+                    "Инженеру нужно опубликовать результат диагностики и срок ремонта");
+        }
+        if (!order.getProposalVersion().equals(version)) {
+            throw newOrderException(HttpStatus.CONFLICT, "STALE_PROPOSAL",
+                    "Условия изменились. Откройте заявку заново");
+        }
+        if (order.getDecision() == decision) {
+            return RepairOrderDetails.from(order);
+        }
+        if (order.getDecision() != null || order.getRepairStatus() != WAITING_FOR_CLIENT) {
+            throw newOrderException(HttpStatus.CONFLICT, "DECISION_CLOSED",
+                    "Решение по заявке уже нельзя изменить");
+        }
+        order.recordDecision(decision);
+        return RepairOrderDetails.from(order);
     }
 
     private RepairOrder lockIntakeOrder(long actorId, int orderId) {
@@ -157,14 +220,6 @@ public class RepairOrderService {
         }
     }
 
-    private RepairOrder requireStatus(int orderId, RepairStatus status) {
-        RepairOrder order = orders.findByIdForUpdate(orderId).orElseThrow(this::orderNotFound);
-        if (order.getRepairStatus() != status) {
-            throw wrongStatus();
-        }
-        return order;
-    }
-
     private Set<UserRole> loadRoles(long actorId) {
         User actor = users.findById(actorId)
                 .orElseThrow(() -> newOrderException(HttpStatus.UNAUTHORIZED,
@@ -183,10 +238,6 @@ public class RepairOrderService {
     private ResponseStatusException accessDenied() {
         return newOrderException(HttpStatus.FORBIDDEN, "ACCESS_DENIED",
                 "У аккаунта нет доступа к этой операции");
-    }
-
-    private InvalidStatusException wrongStatus() {
-        return new InvalidStatusException("Неверный статус заявки");
     }
 
     private ResponseStatusException newOrderException(HttpStatus status, String code, String message) {
