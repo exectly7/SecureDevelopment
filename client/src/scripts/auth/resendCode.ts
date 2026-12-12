@@ -5,7 +5,7 @@ export type ResendCodeData = {
 }
 
 export async function resendCode(data: ResendCodeData) {
-    const response = await sendUnauthorizedRequest("/api/auth/resend-verification-code", {body: JSON.stringify(data)});
+    await sendUnauthorizedRequest("/api/auth/resend-verification-code", {body: JSON.stringify(data)});
 
-    return await response.json();
+    // return await response.json();
 }

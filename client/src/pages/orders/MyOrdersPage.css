@@ -1,0 +1,9 @@
+
+.my-orders-page__loading-label {
+    color: var(--color-text-muted);
+    font-size: var(--text-lg);
+}
+
+.my-orders-page__error-label {
+    color: var(--color-error)
+}

@@ -20,6 +20,8 @@
     background: var(--color-secondary);
     /*TODO: hz kostyl ispravit*/
     /*box-shadow: 0 0 0 1px var(--color-text-muted);*/
+
+    text-align: center;
 }
 
 .code-input__input:focus {

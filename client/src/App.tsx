@@ -7,6 +7,7 @@ import LoginPage from "./pages/auth/LoginPage.tsx";
 import CodePage from "./pages/auth/CodePage.tsx";
 import ForgetPage from "./pages/auth/ForgetPage.tsx";
 import AuthProvider from "./components/auth/AuthProvider.tsx";
+import MyOrdersPage from "./pages/orders/MyOrdersPage.tsx";
 
 function App() {
     return (
@@ -14,6 +15,7 @@ function App() {
             <Routes>
                 <Route element={<CommonLayout/>}>
                     <Route index element={<HomePage/>}/>
+                    <Route path="orders" element={<MyOrdersPage/>}/>
                 </Route>
                 <Route element={<AuthLayout/>}>
                     <Route path="login" element={<LoginPage/>}/>

@@ -1,0 +1,26 @@
+.order-list__item-wrapper {
+    display: flex;
+    flex-flow: column nowrap;
+    gap: 0;
+}
+
+.order-list__item-model-label {
+    font-size: var(--text-lg);
+}
+
+.order-list__item-description-label {
+    font-size: var(--text-md);
+}
+
+.orders-list {
+    display: flex;
+    flex-flow: column nowrap;
+
+    align-items: stretch;
+}
+
+.orders-list__wrapper {
+    display: flex;
+    padding: 1rem;
+}
+

@@ -43,7 +43,7 @@ export default function LoginForm() {
             <AuthErrorLabel state={state}/>
 
             <button className="auth-form__submit-button"
-                    disabled={email.length === 0 || password.length === 0 || state.status === "pending"}>Зарегистрироваться
+                    disabled={email.length === 0 || password.length === 0 || state.status === "pending"}>Войти
             </button>
 
             <div className="auth-form__link-block">
