@@ -1,4 +1,4 @@
-import {sendUnauthorizedRequest} from "../api/request.ts";
+import {sendUnauthorizedRequest} from "../fetch/unauthorizedRequest.ts";
 
 export type VerifyEmailData = {
     email: string
@@ -6,6 +6,6 @@ export type VerifyEmailData = {
 }
 
 export async function verifyEmail(data: VerifyEmailData) {
-    await sendUnauthorizedRequest("/api/auth/verify-email", data);
+    await sendUnauthorizedRequest("/api/auth/verify-email", {body: JSON.stringify(data)});
 }
 

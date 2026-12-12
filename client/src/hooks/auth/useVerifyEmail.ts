@@ -1,5 +1,5 @@
 import {useState} from "react";
-import HttpError from "../../scripts/api/httpError.ts";
+import HttpError from "../../scripts/fetch/httpError.ts";
 import type {FetchState} from "./fetchState.ts";
 import {verifyEmail, type VerifyEmailData} from "../../scripts/auth/verifyEmail.ts";
 

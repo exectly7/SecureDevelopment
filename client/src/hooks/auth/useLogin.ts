@@ -1,5 +1,5 @@
 import {useContext, useState} from "react";
-import HttpError from "../../scripts/api/httpError.ts";
+import HttpError from "../../scripts/fetch/httpError.ts";
 import {login, type LoginData} from "../../scripts/auth/login.ts";
 import type {FetchState} from "./fetchState.ts";
 import {AuthContext, type AuthState} from "../../components/auth/AuthProvider.tsx";
