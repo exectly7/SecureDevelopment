@@ -2,6 +2,8 @@ package com.example.dedus.order;
 
 import com.example.dedus.auth.JwtService;
 import com.example.dedus.device.DeviceRepository;
+import com.example.dedus.order.notification.OrderNotificationSender;
+import com.example.dedus.order.repository.RepairOrderRepository;
 import com.example.dedus.user.User;
 import com.example.dedus.user.UserRepository;
 import com.example.dedus.user.UserRole;
@@ -11,6 +13,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -30,8 +37,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"orders.mail.initial-delay=1h", "orders.mail.retry-delay=0s", "orders.mail.max-attempts=2"})
 class RepairOrderApiTests {
+    @MockitoBean
+    private JavaMailSender mailSender;
+    @Autowired
+    private OrderNotificationSender notificationSender;
     private static final String ORDERS = "/api/orders";
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -199,6 +211,183 @@ class RepairOrderApiTests {
         } finally {
             jdbc.execute("alter table repair_orders drop constraint repair_order_test_failure");
         }
+    }
+
+    @Test
+    void ownerSeesPublishedTermsAndCanAcceptOnlyTheCurrentVersion() throws Exception {
+        User owner = user(CLIENT, true);
+        User engineer = user(ENGINEER, true);
+        int id = create(user(ADMIN, true), owner);
+        String path = ORDERS + "/" + id;
+        String accept = """
+                {"decision":"ACCEPT","proposalVersion":1}
+                """;
+        assertEquals(409, send("POST", path + "/decision", owner, accept).statusCode());
+        jdbc.update("insert into repair_works (id, description, price) values (?, 'Replacement', 500)", id);
+        jdbc.update("insert into components (id, description, price) values (?, 'Battery', 1500)", id);
+        String proposal = """
+                {"repairWorksIds":[%d],"componentsIds":[%d],"diagnosis":"Bad battery","estimatedDays":2}
+                """.formatted(id, id);
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        jdbc.update("update components set price = 1800 where id = ?", id);
+        var details = json(send("GET", path, owner, null), 200);
+        assertEquals(id, details.get("id").asInt());
+        assertEquals(1, details.get("proposalVersion").asLong());
+        var terms = details.get("proposal");
+        assertEquals("Bad battery", terms.get("diagnosis").stringValue());
+        assertEquals(2, terms.get("estimatedDays").asInt());
+        assertEquals(2000, terms.get("totalPrice").asLong());
+        assertEquals(500, terms.get("repairWorks").get(0).get("price").asLong());
+        assertEquals(1500, terms.get("components").get(0).get("price").asLong());
+        assertEquals(1, terms.get("components").get(0).get("quantity").asInt());
+
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        var stale = json(send("POST", path + "/decision", owner, accept), 409);
+        assertEquals("STALE_PROPOSAL", stale.get("code").stringValue());
+        var updated = json(send("GET", path, owner, null), 200);
+        assertEquals(2, updated.get("proposalVersion").asLong());
+        assertEquals(2300, updated.get("proposal").get("totalPrice").asLong());
+        String current = """
+                {"decision":"ACCEPT","proposalVersion":2}
+                """;
+        var result = json(send("POST", path + "/decision", owner, current), 200);
+        assertEquals("REPAIRING", result.get("status").stringValue());
+        assertEquals(result, json(send("POST", path + "/decision", owner, current), 200));
+        assertEquals(409, send("POST", path + "/decision", owner, current.replace("ACCEPT", "DECLINE")).statusCode());
+        assertEquals(409, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        assertEquals(result, json(send("GET", path, owner, null), 200));
+    }
+
+    @Test
+    void onlyOwnerCanDeclinePublishedProposal() throws Exception {
+        User owner = user(CLIENT, true);
+        User engineer = user(ENGINEER, true);
+        String path = ORDERS + "/" + create(user(ADMIN, true), owner);
+        String proposal = """
+                {"repairWorksIds":[],"componentsIds":[],"diagnosis":"Inspection","estimatedDays":1}
+                """;
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        String decisionPath = path + "/decision";
+        String decline = """
+                {"decision":"DECLINE","proposalVersion":1}
+                """;
+        assertEquals(401, send("POST", decisionPath, null, decline).statusCode());
+        assertEquals(403, send("POST", decisionPath, engineer, decline).statusCode());
+        assertEquals(404, send("POST", decisionPath, user(CLIENT, true), decline).statusCode());
+        assertEquals(400, send("POST", decisionPath, owner, "{}").statusCode());
+        assertEquals(400, send("POST", decisionPath, owner, decline.replace("\"DECLINE\"", "0")).statusCode());
+        assertEquals(400, send("POST", decisionPath, owner, decline.replace("DECLINE", "OTHER")).statusCode());
+        var result = json(send("POST", decisionPath, owner, decline), 200);
+        assertEquals("CANCELLED", result.get("status").stringValue());
+        assertEquals("DECLINE", result.get("decision").stringValue());
+        var closed = json(send("POST", path + "/complete", engineer, null), 409);
+        assertEquals("ORDER_CLOSED", closed.get("code").stringValue());
+        assertEquals(result, json(send("GET", path, owner, null), 200));
+    }
+
+    @Test
+    void priceCoversAllUnitsAndChangesRequireNewConsent() throws Exception {
+        User owner = user(CLIENT, true);
+        User engineer = user(ENGINEER, true);
+        int id = create(user(ADMIN, true), owner);
+        String path = ORDERS + "/" + id;
+        String publish = path + "/proposal";
+        jdbc.update("insert into repair_works (id, description, price) values (?, 'Install', 500)", id);
+        jdbc.update("insert into components (id, description, price) values (?, 'RAM', 1500)", id);
+        String proposal = """
+                {"repairWorks":[{"id":%d,"quantity":2}],"components":[{"id":%d,"quantity":3}],
+                 "diagnosis":"Memory fault","estimatedDays":1,"totalPrice":5500}
+                """.formatted(id, id);
+        var low = json(send("PUT", publish, engineer, proposal.replace("5500", "5499")), 400);
+        assertEquals("INVALID_PROPOSAL_PRICE", low.get("code").stringValue());
+        assertEquals(400, send("PUT", publish, engineer, proposal.replace("\"quantity\":2", "\"quantity\":0")).statusCode());
+        assertEquals(200, send("PUT", publish, engineer, proposal).statusCode());
+        String markup = proposal.replace("5500", "6000");
+        assertEquals(200, send("PUT", publish, engineer, markup).statusCode());
+        var result = json(send("GET", path, owner, null), 200);
+        assertEquals(2, result.get("proposalVersion").asLong());
+        var terms = result.get("proposal");
+        assertEquals(6000, terms.get("totalPrice").asLong());
+        assertEquals(2, terms.get("repairWorks").get(0).get("quantity").asInt());
+        assertEquals(3, terms.get("components").get(0).get("quantity").asInt());
+        assertEquals(1500, terms.get("components").get(0).get("price").asLong());
+        String fewer = markup.replace("\"quantity\":3", "\"quantity\":2");
+        assertEquals(200, send("PUT", publish, engineer, fewer).statusCode());
+        assertEquals(3, json(send("GET", path, owner, null), 200).get("proposalVersion").asLong());
+        jdbc.update("update components set price = ? where id = ?", Long.MAX_VALUE, id);
+        assertEquals(400, send("PUT", publish, engineer, fewer).statusCode());
+    }
+
+    @Test
+    void onlyEngineerCanCompleteAnActiveRepairOnce() throws Exception {
+        User admin = user(ADMIN, true);
+        User owner = user(CLIENT, true);
+        User engineer = user(ENGINEER, true);
+        String path = ORDERS + "/" + create(admin, owner);
+        String complete = path + "/complete";
+        assertEquals(401, send("POST", complete, null, null).statusCode());
+        assertEquals(404, send("POST", ORDERS + "/" + Integer.MAX_VALUE + "/complete", engineer, null).statusCode());
+        var early = json(send("POST", complete, engineer, null), 409);
+        assertEquals("REPAIR_NOT_STARTED", early.get("code").stringValue());
+        String proposal = """
+                {"repairWorksIds":[],"componentsIds":[],"diagnosis":"Inspection","estimatedDays":1}
+                """;
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        assertEquals(409, send("POST", complete, engineer, null).statusCode());
+        String accept = """
+                {"decision":"ACCEPT","proposalVersion":1}
+                """;
+        json(send("POST", path + "/decision", owner, accept), 200);
+        for (User actor : new User[]{owner, admin, user(SUPERUSER, true)}) {
+            assertEquals(403, send("POST", complete, actor, null).statusCode());
+        }
+        var ready = json(send("POST", complete, engineer, null), 200);
+        assertEquals("READY", ready.get("status").stringValue());
+        assertEquals("ACCEPT", ready.get("decision").stringValue());
+        var repeated = json(send("POST", complete, engineer, null), 409);
+        assertEquals("ORDER_CLOSED", repeated.get("code").stringValue());
+        assertEquals(ready, json(send("GET", path, owner, null), 200));
+    }
+
+    @Test
+    void notificationsFollowActualChangesAndRetryIndependently() throws Exception {
+        User owner = user(CLIENT, true);
+        User engineer = user(ENGINEER, true);
+        int orderId = create(user(ADMIN, true), owner);
+        String path = ORDERS + "/" + orderId;
+        String proposal = """
+                {"repairWorksIds":[],"componentsIds":[],"diagnosis":"Private result","estimatedDays":1}
+                """;
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal).statusCode());
+        assertEquals(200, send("PUT", path + "/proposal", engineer, proposal.replace("Days\":1", "Days\":2")).statusCode());
+        json(send("POST", path + "/decision", owner, "{\"decision\":\"ACCEPT\",\"proposalVersion\":2}"), 200);
+        json(send("POST", path + "/complete", engineer, null), 200);
+        assertEquals(3, jdbc.queryForObject("select count(*) from order_notifications where order_id = ?",
+                Integer.class, orderId));
+
+        org.mockito.Mockito.doThrow(new MailSendException("offline")).doNothing()
+                .when(mailSender).send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
+        for (int attempt = 0; attempt < 4; attempt++) {
+            // Ставим задания этой заявки перед заданиями других тестов.
+            jdbc.update("""
+                    update order_notifications set next_attempt_at = timestamp '2000-01-01'
+                    where order_id = ? and status = 'PENDING'
+                    """, orderId);
+            notificationSender.sendNext();
+        }
+        var messages = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        org.mockito.Mockito.verify(mailSender, org.mockito.Mockito.times(4)).send(messages.capture());
+        for (var message : messages.getAllValues()) {
+            assertEquals(owner.getEmail(), message.getTo()[0]);
+            assertFalse(message.getText().contains("Private result"));
+            assertFalse(message.getText().contains("ThinkPad"));
+        }
+        assertEquals(3, jdbc.queryForObject("""
+                select count(*) from order_notifications where order_id = ? and status = 'SENT'
+                """, Integer.class, orderId));
+        assertEquals("READY", json(send("GET", path, owner, null), 200).get("status").stringValue());
     }
 
     private User user(UserRole role, boolean verified) {
