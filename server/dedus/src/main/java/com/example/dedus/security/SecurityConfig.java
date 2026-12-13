@@ -43,6 +43,7 @@ public class SecurityConfig {
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/*").permitAll()
+                .requestMatchers("/api/user/me", "/api/works", "/api/components").authenticated()
                 .requestMatchers("/api/user/*/roles/*").authenticated()
                 .requestMatchers("/api/orders", "/api/orders/**").authenticated()
                 .anyRequest().denyAll())

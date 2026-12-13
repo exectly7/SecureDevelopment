@@ -11,7 +11,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
-@RestControllerAdvice(assignableTypes = RepairOrderController.class)
+@RestControllerAdvice(assignableTypes = {RepairOrderController.class, CatalogController.class})
 public class RepairOrderExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)

@@ -13,6 +13,7 @@ import com.example.dedus.order.repository.ComponentRepository;
 import com.example.dedus.order.repository.RepairOrderRepository;
 import com.example.dedus.order.repository.RepairWorkRepository;
 import com.example.dedus.order.request.RepairInfoRequest;
+import com.example.dedus.order.response.CatalogItemResponse;
 import com.example.dedus.order.response.RepairClientResponse;
 import com.example.dedus.order.response.RepairOrderDetails;
 import com.example.dedus.order.response.RepairOrderResponse;
@@ -40,6 +41,7 @@ import static com.example.dedus.order.model.RepairStatus.WAITING_FOR_CLIENT;
 import static com.example.dedus.user.UserRole.ADMIN;
 import static com.example.dedus.user.UserRole.CLIENT;
 import static com.example.dedus.user.UserRole.ENGINEER;
+import static com.example.dedus.user.UserRole.SUPERUSER;
 
 @Service
 @Transactional(readOnly = true)
@@ -95,10 +97,28 @@ public class RepairOrderService {
                 .toList();
     }
 
+    public List<CatalogItemResponse> listWorks(long actorId) {
+        requireCatalogAccess(actorId);
+        return works.findAllByOrderByIdAsc();
+    }
+
+    public List<CatalogItemResponse> listComponents(long actorId) {
+        requireCatalogAccess(actorId);
+        return components.findAllByOrderByIdAsc();
+    }
+
     public List<RepairOrderResponse> listDiagnostics(long actorId, int page) {
+        return listEngineerOrders(actorId, DIAGNOSING, page);
+    }
+
+    public List<RepairOrderResponse> listRepairs(long actorId, int page) {
+        return listEngineerOrders(actorId, RepairStatus.REPAIRING, page);
+    }
+
+    private List<RepairOrderResponse> listEngineerOrders(long actorId, RepairStatus status, int page) {
         requireRole(actorId, ENGINEER);
         var pageable = PageRequest.of(page, PAGE_SIZE, Sort.by("createdAt", "id"));
-        return orders.findByRepairStatus(DIAGNOSING, pageable).stream()
+        return orders.findByRepairStatus(status, pageable).stream()
                 .map(RepairOrderResponse::from)
                 .toList();
     }
@@ -239,6 +259,13 @@ public class RepairOrderService {
         return users.findByIdAndEmailVerifiedTrueAndRolesContaining(clientId, CLIENT)
                 .orElseThrow(() -> newOrderException(HttpStatus.NOT_FOUND, "CLIENT_NOT_FOUND",
                         "Подтверждённый аккаунт клиента не найден"));
+    }
+
+    private void requireCatalogAccess(long actorId) {
+        Set<UserRole> roles = loadRoles(actorId);
+        if (!roles.contains(ENGINEER) && !roles.contains(SUPERUSER)) {
+            throw accessDenied();
+        }
     }
 
     private void requireRole(long actorId, UserRole role) {

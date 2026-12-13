@@ -65,6 +65,67 @@ class RepairOrderApiTests {
     private final HttpClient http = HttpClient.newHttpClient();
 
     @Test
+    void currentUserReturnsOnlyProfileAndCurrentRoles() throws Exception {
+        String path = "/api/user/me";
+        assertEquals(401, send("GET", path, null, null).statusCode());
+        User actor = user(CLIENT, false);
+        String token = jwtService.createToken(actor);
+        var profile = json(sendWithToken("GET", path, token, null), 200);
+        assertEquals(4, profile.size());
+        assertEquals(actor.getId().longValue(), profile.get("id").asLong());
+        assertEquals(actor.getEmail(), profile.get("email").stringValue());
+        assertFalse(profile.get("emailVerified").asBoolean());
+        assertEquals("CLIENT", profile.get("roles").get(0).stringValue());
+
+        actor.addRole(ENGINEER);
+        users.saveAndFlush(actor);
+        assertEquals(2, json(sendWithToken("GET", path, token, null), 200).get("roles").size());
+    }
+
+    @Test
+    void catalogsReturnWorksAndComponentsToAuthorizedUsers() throws Exception {
+        User engineer = user(ENGINEER, true);
+        User manager = user(SUPERUSER, true);
+        int id = create(user(ADMIN, true), user(CLIENT, true));
+        jdbc.update("insert into repair_works (id, description, price) values (?, 'Assembly', 400)", id);
+        jdbc.update("insert into components (id, description, price) values (?, 'Screen', 2000)", id);
+
+        for (String path : new String[]{"/api/works", "/api/components"}) {
+            assertEquals(401, send("GET", path, null, null).statusCode());
+            assertEquals(403, send("GET", path, user(CLIENT, true), null).statusCode());
+            assertEquals(403, send("GET", path, user(ADMIN, true), null).statusCode());
+            assertEquals(403, send("GET", path, user(ENGINEER, false), null).statusCode());
+            var items = json(send("GET", path, engineer, null), 200);
+            assertEquals(items, json(send("GET", path, manager, null), 200));
+            var item = items.valueStream().filter(row -> row.get("id").asInt() == id).findFirst().orElseThrow();
+            boolean works = path.equals("/api/works");
+            assertEquals(works ? "Assembly" : "Screen", item.get("description").stringValue());
+            assertEquals(works ? 400 : 2000, item.get("price").asLong());
+        }
+    }
+
+    @Test
+    void onlyEngineersSeeTheActiveRepairQueue() throws Exception {
+        String path = ORDERS + "/repairs";
+        User engineer = user(ENGINEER, true);
+        User owner = user(CLIENT, true);
+        int id = create(user(ADMIN, true), owner);
+        assertEquals(401, send("GET", path, null, null).statusCode());
+        assertEquals(403, send("GET", path, owner, null).statusCode());
+        assertEquals(400, send("GET", path + "?page=-1", engineer, null).statusCode());
+        assertFalse(containsOrder(json(send("GET", path, engineer, null), 200), id));
+
+        jdbc.update("update repair_orders set repair_status = 'REPAIRING' where id = ?", id);
+        var queue = json(send("GET", path, engineer, null), 200);
+        assertTrue(containsOrder(queue, id));
+        for (JsonNode order : queue) {
+            assertEquals("REPAIRING", order.get("status").stringValue());
+        }
+        json(send("POST", ORDERS + "/" + id + "/complete", engineer, null), 200);
+        assertFalse(containsOrder(json(send("GET", path, engineer, null), 200), id));
+    }
+
+    @Test
     void onlyAdminCanFindEligibleClientsAndCreateOrders() throws Exception {
         User admin = user(ADMIN, true);
         User engineer = user(ENGINEER, true);

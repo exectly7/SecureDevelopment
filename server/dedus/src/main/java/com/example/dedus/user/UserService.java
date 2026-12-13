@@ -14,6 +14,12 @@ public class UserService {
     }
 
     @Transactional
+    public CurrentUserResponse getCurrentUser(long actorId) {
+        User user = userRepository.findById(actorId).orElseThrow(AuthenticatedUserNotFoundException::new);
+        return new CurrentUserResponse(user.getId(), user.getEmail(), user.isEmailVerified(), user.getRole());
+    }
+
+    @Transactional
     public void giveRole(Long actorId, Long userId, UserRole role) {
         User actor = userRepository.findUserById(actorId);
         if (actor == null) {
