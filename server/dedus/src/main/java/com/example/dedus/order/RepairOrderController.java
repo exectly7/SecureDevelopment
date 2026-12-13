@@ -1,12 +1,17 @@
 package com.example.dedus.order;
 
-import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.example.dedus.order.request.ChangeClientRequest;
+import com.example.dedus.order.request.CreateOrderRequest;
+import com.example.dedus.order.request.DecisionRequest;
+import com.example.dedus.order.request.RepairInfoRequest;
+import com.example.dedus.order.request.UpdateIntakeRequest;
+import com.example.dedus.order.response.RepairClientResponse;
+import com.example.dedus.order.response.RepairOrderDetails;
+import com.example.dedus.order.response.RepairOrderResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
@@ -67,7 +72,7 @@ public class RepairOrderController {
     }
 
     @GetMapping("/{orderId}")
-    public RepairOrderResponse getOrder(@AuthenticationPrincipal Jwt jwt,
+    public RepairOrderDetails getOrder(@AuthenticationPrincipal Jwt jwt,
                                         @PathVariable @Positive int orderId) {
         return service.getOrder(actorId(jwt), orderId);
     }
@@ -92,7 +97,20 @@ public class RepairOrderController {
             @PathVariable int orderId,
             @Valid @RequestBody RepairInfoRequest request
     ) {
-        service.finishDiagnosis(actorId(jwt), orderId, request.repairWorksIds(), request.componentsIds());
+        service.publishProposal(actorId(jwt), orderId, request);
+    }
+
+    @PostMapping("/{orderId}/decision")
+    public RepairOrderDetails decide(@AuthenticationPrincipal Jwt jwt,
+                                     @PathVariable @Positive int orderId,
+                                     @Valid @RequestBody DecisionRequest request) {
+        return service.decide(actorId(jwt), orderId, request.decision(), request.proposalVersion());
+    }
+
+    @PostMapping("/{orderId}/complete")
+    public RepairOrderDetails completeRepair(@AuthenticationPrincipal Jwt jwt,
+                                             @PathVariable @Positive int orderId) {
+        return service.completeRepair(actorId(jwt), orderId);
     }
 
     private long actorId(Jwt jwt) {
@@ -103,25 +121,5 @@ public class RepairOrderController {
             error.getBody().setProperty("code", "INVALID_TOKEN_SUBJECT");
             throw error;
         }
-    }
-
-    public record CreateOrderRequest(
-            @NotNull @Positive Long clientId,
-            @NotBlank @Size(max = 120) String model,
-            @NotBlank @Size(max = 255) String description
-    ) {
-        @JsonAnySetter
-        void rejectUnknownField(String name, Object value) {
-            throw new IllegalArgumentException("Unexpected order field: " + name);
-        }
-    }
-
-    public record UpdateIntakeRequest(
-            @NotBlank @Size(max = 120) String model,
-            @NotBlank @Size(max = 255) String description
-    ) {
-    }
-
-    public record ChangeClientRequest(@NotNull @Positive Long clientId) {
     }
 }

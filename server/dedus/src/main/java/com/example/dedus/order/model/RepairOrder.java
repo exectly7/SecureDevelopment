@@ -1,4 +1,4 @@
-package com.example.dedus.order;
+package com.example.dedus.order.model;
 
 import com.example.dedus.device.Device;
 import com.example.dedus.user.User;
@@ -43,6 +43,16 @@ public class RepairOrder {
     @ManyToMany(fetch = FetchType.LAZY)
     private Set<Component> components;
 
+    // Условия фиксируются при публикации, даже если позже изменится справочник.
+    @Convert(converter = RepairProposalConverter.class)
+    @Column(columnDefinition = "text")
+    private RepairProposal proposal;
+
+    private Long proposalVersion;
+
+    @Enumerated(EnumType.STRING)
+    private RepairDecision decision;
+
     protected RepairOrder() {
     }
 
@@ -78,24 +88,46 @@ public class RepairOrder {
         return createdAt;
     }
 
-    void updateIntake(String model, String description) {
+    public void updateIntake(String model, String description) {
         device.changeModel(model);
         this.description = description;
     }
 
-    void changeClient(User client) {
+    public void changeClient(User client) {
         this.client = client;
     }
 
-    void setRepairWorks(Set<RepairWork> repairWorks) {
-        this.repairWorks = repairWorks;
+    public RepairProposal getProposal() {
+        return proposal;
     }
 
-    void setComponents(Set<Component> components) {
+    public Long getProposalVersion() {
+        return proposalVersion;
+    }
+
+    public RepairDecision getDecision() {
+        return decision;
+    }
+
+    public boolean publishProposal(Set<RepairWork> works, Set<Component> components, RepairProposal proposal) {
+        if (proposal.equals(this.proposal)) {
+            return false;
+        }
+        this.repairWorks = works;
         this.components = components;
+        this.proposal = proposal;
+        this.proposalVersion = proposalVersion == null ? 1L : proposalVersion + 1;
+        this.repairStatus = RepairStatus.WAITING_FOR_CLIENT;
+        return true;
     }
 
-    void finishDiagnosis() {
-        this.repairStatus = RepairStatus.WAITING_FOR_CLIENT;
+    public void recordDecision(RepairDecision decision) {
+        this.decision = decision;
+        this.repairStatus = decision == RepairDecision.ACCEPT
+                ? RepairStatus.REPAIRING : RepairStatus.CANCELLED;
+    }
+
+    public void completeRepair() {
+        this.repairStatus = RepairStatus.READY;
     }
 }

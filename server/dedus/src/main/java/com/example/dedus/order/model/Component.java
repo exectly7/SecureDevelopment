@@ -1,4 +1,4 @@
-package com.example.dedus.order;
+package com.example.dedus.order.model;
 
 import jakarta.persistence.*;
 
@@ -13,4 +13,12 @@ public class Component {
     private Long price; // Цена в рублях
 
     private String description;
+
+    public int getId() {
+        return id;
+    }
+
+    public RepairProposal.Item snapshot(int quantity) {
+        return new RepairProposal.Item(id, description, price, quantity);
+    }
 }
