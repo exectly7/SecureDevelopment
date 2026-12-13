@@ -260,6 +260,36 @@ class RepairOrderApiTests {
     }
 
     @Test
+    void onlyOwnerCanCancelDuringDiagnosis() throws Exception {
+        User owner = user(CLIENT, true);
+        String path = ORDERS + "/" + create(user(ADMIN, true), owner);
+        String cancel = path + "/cancel";
+
+        assertEquals(401, send("POST", cancel, null, null).statusCode());
+        assertEquals(403, send("POST", cancel, user(ENGINEER, true), null).statusCode());
+        assertEquals(404, send("POST", cancel, user(CLIENT, true), null).statusCode());
+
+        var result = json(send("POST", cancel, owner, null), 200);
+        assertEquals("CANCELLED", result.get("status").stringValue());
+        assertTrue(result.path("decision").isNull());
+        var closed = json(send("POST", cancel, owner, null), 409);
+        assertEquals("ORDER_CLOSED", closed.get("code").stringValue());
+        assertEquals(result, json(send("GET", path, owner, null), 200));
+    }
+
+    @Test
+    void cannotCancelAfterDiagnosis() throws Exception {
+        User owner = user(CLIENT, true);
+        int id = create(user(ADMIN, true), owner);
+        publishDiagnosis(id);
+        String path = ORDERS + "/" + id;
+
+        var error = json(send("POST", path + "/cancel", owner, null), 409);
+        assertEquals("CANCELLATION_CLOSED", error.get("code").stringValue());
+        assertEquals("WAITING_FOR_CLIENT", json(send("GET", path, owner, null), 200).get("status").stringValue());
+    }
+
+    @Test
     void onlyOwnerCanDeclinePublishedProposal() throws Exception {
         User owner = user(CLIENT, true);
         User engineer = user(ENGINEER, true);

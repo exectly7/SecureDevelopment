@@ -210,19 +210,37 @@ public class RepairOrderService {
     }
 
     @Transactional
+    public RepairOrderDetails cancel(long actorId, int orderId) {
+        requireRole(actorId, CLIENT);
+        RepairOrder order = orders.findForUpdateByIdAndClient_Id(orderId, actorId)
+                .orElseThrow(this::orderNotFound);
+        requireOpen(order);
+        if (order.getRepairStatus() != DIAGNOSING) {
+            throw newOrderException(HttpStatus.CONFLICT, "CANCELLATION_CLOSED",
+                    "Отменить заявку можно только до завершения диагностики");
+        }
+        order.cancel();
+        return RepairOrderDetails.from(order);
+    }
+
+    @Transactional
     public RepairOrderDetails completeRepair(long actorId, int orderId) {
         requireRole(actorId, ENGINEER);
         RepairOrder order = orders.findByIdForUpdate(orderId).orElseThrow(this::orderNotFound);
-        RepairStatus status = order.getRepairStatus();
-        if (status == RepairStatus.READY || status == RepairStatus.CANCELLED) {
-            throw newOrderException(HttpStatus.CONFLICT, "ORDER_CLOSED", "Заявка уже закрыта");
-        }
-        if (status != RepairStatus.REPAIRING) {
+        requireOpen(order);
+        if (order.getRepairStatus() != RepairStatus.REPAIRING) {
             throw newOrderException(HttpStatus.CONFLICT, "REPAIR_NOT_STARTED", "Ремонт ещё не начат");
         }
         order.completeRepair();
         notifications.save(new OrderNotification(order, NotificationType.REPAIR_COMPLETED));
         return RepairOrderDetails.from(order);
+    }
+
+    private void requireOpen(RepairOrder order) {
+        RepairStatus status = order.getRepairStatus();
+        if (status == RepairStatus.READY || status == RepairStatus.CANCELLED) {
+            throw newOrderException(HttpStatus.CONFLICT, "ORDER_CLOSED", "Заявка уже закрыта");
+        }
     }
 
     private RepairOrder lockIntakeOrder(long actorId, int orderId) {
