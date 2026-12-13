@@ -12,6 +12,9 @@ import com.example.dedus.user.*;
 import jakarta.transaction.Transactional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import java.nio.charset.StandardCharsets;
 import org.springframework.stereotype.Service;
 import com.example.dedus.auth.verification.EmailVerificationCode;
 import java.security.SecureRandom;
@@ -75,6 +78,21 @@ public class AuthService {
                 TOKEN_TYPE,
                 jwtService.getExpirationSeconds()
         );
+    }
+
+    @Transactional
+    public void changePassword(long userId, String currentPassword, String newPassword) {
+        User user = userRepository.findForUpdateById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (currentPassword.getBytes(StandardCharsets.UTF_8).length > 72
+                || newPassword.getBytes(StandardCharsets.UTF_8).length > 72
+                || currentPassword.equals(newPassword)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        user.changePassword(passwordEncoder.encode(newPassword));
     }
 
     @Transactional(dontRollbackOn = InvalidEmailCodeException.class)
