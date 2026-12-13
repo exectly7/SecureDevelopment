@@ -14,4 +14,4 @@
 ## Ранняя отмена заявки
 
 - M1 использовал Codex для реализации [отмены заявки до завершения диагностики](server/dedus/src/main/java/com/example/dedus/order/RepairOrderService.java) и написания [двух тестов](server/dedus/src/test/java/com/example/dedus/order/RepairOrderApiTests.java).
-- Codex запустил серверные тесты на PostgreSQL, все прошли. Проверка человеком пока не зафиксирована.
+- Codex запустил серверные тесты на PostgreSQL, все прошли. Проверка человеком проведена, исправлена архитектура, не соответствующая стилю проекта.
