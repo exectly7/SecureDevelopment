@@ -18,6 +18,11 @@ public class UserController {
         this.userService = userService;
     }
 
+    @GetMapping("/me")
+    public CurrentUserResponse me(@AuthenticationPrincipal Jwt jwt) {
+        return userService.getCurrentUser(Long.parseLong(jwt.getSubject()));
+    }
+
     @PutMapping("/{userId}/roles/{role}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void putRole(

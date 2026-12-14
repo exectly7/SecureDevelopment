@@ -71,6 +71,13 @@ public class RepairOrderController {
         return service.listDiagnostics(actorId(jwt), page);
     }
 
+    @GetMapping("/repairs")
+    public List<RepairOrderResponse> listRepairs(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page) {
+        return service.listRepairs(actorId(jwt), page);
+    }
+
     @GetMapping("/{orderId}")
     public RepairOrderDetails getOrder(@AuthenticationPrincipal Jwt jwt,
                                         @PathVariable @Positive int orderId) {

@@ -11,6 +11,11 @@
 - Проверка человеком: просмотрел конфигурацию, проверил работоспособность локально при собирающемся проекте, ошибку при ошибке компиляции в проекте
 - Связанный результат: [конфигурация CI](.github/workflows/ci.yml)
 
+## Справочники, активные ремонты и профиль
+
+- M1 использовал Codex для реализации четырёх GET-методов и написания [интеграционных тестов](server/dedus/src/test/java/com/example/dedus/order/RepairOrderApiTests.java).
+- Codex запустил тесты на PostgreSQL, все прошли. Проверка человеком проведена, весь код оказался корректен.
+- 
 ## Ранняя отмена заявки
 
 - M1 использовал Codex для реализации [отмены заявки до завершения диагностики](server/dedus/src/main/java/com/example/dedus/order/RepairOrderService.java) и написания [двух тестов](server/dedus/src/test/java/com/example/dedus/order/RepairOrderApiTests.java).
