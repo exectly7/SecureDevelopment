@@ -18,6 +18,7 @@ export default function useOrderRequest<T>(request: OrderRequest<T>, value: numb
     const load = useCallback((signal: AbortSignal) => {
         if (userId && value !== null) return authorizedRequest(token => request(token, value, signal));
     }, [request, userId, value, authorizedRequest]);
+    const [revision, setRevision] = useState(0);
     const [result, setResult] = useState<Result<T> | null>(null);
 
     if (result && result.load !== load) setResult(null);
@@ -43,11 +44,22 @@ export default function useOrderRequest<T>(request: OrderRequest<T>, value: numb
             });
 
         return () => controller.abort();
-    }, [load, fallback]);
+    }, [load, fallback, revision]);
 
     if (!userId) return {status: "error", message: "Войдите в аккаунт"} as const;
     if (value === null) return {status: "error", message: "Заказ не найден"} as const;
     if (result?.load !== load) return {status: "loading"} as const;
 
-    return result;
+    if (result.status === "error") return result;
+
+    function update(data: T) {
+        setResult({load, status: "success", data});
+    }
+
+    function reload() {
+        setResult(null);
+        setRevision(previous => previous + 1);
+    }
+
+    return {...result, update, reload, refreshed: revision > 0};
 }
