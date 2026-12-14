@@ -2,7 +2,7 @@ import {useState} from "react";
 import useAuthorizedRequest from "../fetch/useAuthorizedRequest.ts";
 import HttpError, {getRequestErrorMessage} from "../../scripts/fetch/httpError.ts";
 
-export default function useOrderAction(onConflict: () => void) {
+export default function useOrderAction(onConflict?: () => void) {
     const authorizedRequest = useAuthorizedRequest();
     const [pending, setPending] = useState(false);
     const [error, setError] = useState("");
@@ -15,15 +15,18 @@ export default function useOrderAction(onConflict: () => void) {
         try {
             return await authorizedRequest(request);
         } catch (error) {
-            if (error instanceof HttpError && [403, 404, 409].includes(error.status)) {
+            if (onConflict && error instanceof HttpError && [403, 404, 409].includes(error.status)) {
                 onConflict();
                 return;
             }
 
-            const fallback = error instanceof HttpError && error.status === 400
-                ? "Проверьте введённые данные"
-                : "Не удалось выполнить запрос. Проверьте состояние заказа.";
-            setError(getRequestErrorMessage(error, fallback));
+            let message = "Не удалось выполнить запрос. Проверьте состояние заказа.";
+            if (error instanceof HttpError) {
+                if (error.status === 400) message = "Проверьте введённые данные";
+                if (error.status === 403) message = "Нет доступа к приёмке";
+                if (error.status === 404) message = "Клиент не найден. Выберите клиента заново.";
+            }
+            setError(getRequestErrorMessage(error, message));
         } finally {
             setPending(false);
         }

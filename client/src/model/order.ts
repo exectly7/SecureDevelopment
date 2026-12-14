@@ -14,6 +14,13 @@ export interface Order {
     createdAt: string; // ISO-дата
 }
 
+export type OrderIntake = Pick<Order, "model" | "description">;
+
+export type RepairClient = {
+    id: number;
+    email: string;
+}
+
 export type RepairDecision = "ACCEPT" | "DECLINE";
 
 export interface ProposalItem {

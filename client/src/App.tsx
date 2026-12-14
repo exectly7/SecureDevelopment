@@ -9,6 +9,7 @@ import ForgetPage from "./pages/auth/ForgetPage.tsx";
 import AuthProvider from "./components/auth/AuthProvider.tsx";
 import MyOrdersPage from "./pages/orders/MyOrdersPage.tsx";
 import OrderDetailsPage from "./pages/orders/OrderDetailsPage.tsx";
+import AdminOrdersPage from "./pages/orders/AdminOrdersPage.tsx";
 import ProfilePage from "./pages/ProfilePage.tsx";
 
 function App() {
@@ -18,6 +19,7 @@ function App() {
                 <Route element={<CommonLayout/>}>
                     <Route index element={<HomePage/>}/>
                     <Route path="profile" element={<ProfilePage/>}/>
+                    <Route path="admin/orders/:orderId?" element={<AdminOrdersPage/>}/>
                     <Route path="orders" element={<MyOrdersPage/>}/>
                     <Route path="orders/:orderId" element={<OrderDetailsPage/>}/>
                 </Route>
