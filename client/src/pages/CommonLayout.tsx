@@ -13,6 +13,10 @@ export default function CommonLayout() {
         links.push({label: "Приёмка", url: "/admin/orders"});
     }
 
+    if (session?.user.roles.includes("ENGINEER")) {
+        links.push({label: "Ремонт", url: "/engineer/diagnostics"});
+    }
+
     return (
         <>
             <div className="common-layout">

@@ -23,7 +23,7 @@ export default function useOrderAction(onConflict?: () => void) {
             let message = "Не удалось выполнить запрос. Проверьте состояние заказа.";
             if (error instanceof HttpError) {
                 if (error.status === 400) message = "Проверьте введённые данные";
-                if (error.status === 403) message = "Нет доступа к приёмке";
+                if (error.status === 403) message = "Нет доступа к этой операции";
                 if (error.status === 404) message = "Клиент не найден. Выберите клиента заново.";
             }
             setError(getRequestErrorMessage(error, message));

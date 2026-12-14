@@ -1,5 +1,6 @@
-import {type SubmitEvent, useState} from "react";
+import {useState} from "react";
 import {Link, Navigate, useNavigate, useParams} from "react-router";
+import OrderSearch from "../../components/orders/OrderSearch.tsx";
 import ClientPicker from "../../components/orders/ClientPicker.tsx";
 import EditOrder from "../../components/orders/EditOrder.tsx";
 import IntakeForm from "../../components/orders/IntakeForm.tsx";
@@ -9,7 +10,7 @@ import useOrderRequest from "../../hooks/orders/useOrderRequest.ts";
 import {type OrderIntake, parseOrderId, type RepairClient} from "../../model/order.ts";
 import {createOrder} from "../../scripts/orders/adminOrders.ts";
 import {getOrder} from "../../scripts/orders/getOrder.ts";
-import "./AdminOrdersPage.css";
+import "../StaffPage.css";
 
 export default function AdminOrdersPage() {
     const {session} = useAuth();
@@ -19,7 +20,7 @@ export default function AdminOrdersPage() {
     if (!session.user.roles.includes("ADMIN")) return <Navigate to="/profile" replace/>;
 
     return (
-        <div className="admin-orders" key={session.user.id}>
+        <div className="staff-page" key={session.user.id}>
             <h1>Приёмка</h1>
             {orderId ? (
                 <>
@@ -28,33 +29,11 @@ export default function AdminOrdersPage() {
                 </>
             ) : (
                 <>
-                    <OrderSearch/>
+                    <OrderSearch basePath="/admin/orders"/>
                     <NewOrder/>
                 </>
             )}
         </div>
-    )
-}
-
-function OrderSearch() {
-    const [orderNumber, setOrderNumber] = useState("");
-    const navigate = useNavigate();
-    const id = parseOrderId(orderNumber.trim());
-
-    function handleSearch(event: SubmitEvent<HTMLFormElement>) {
-        event.preventDefault();
-        if (id) navigate(`/admin/orders/${id}`);
-    }
-
-    return (
-        <form onSubmit={handleSearch}>
-            <label htmlFor="order-number">Номер заказа</label>
-            <div className="intake-row">
-                <input id="order-number" inputMode="numeric" value={orderNumber}
-                       onChange={event => setOrderNumber(event.target.value)}/>
-                <button disabled={!id}>Открыть заказ</button>
-            </div>
-        </form>
     )
 }
 
