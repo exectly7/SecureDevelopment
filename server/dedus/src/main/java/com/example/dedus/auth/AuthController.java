@@ -1,10 +1,13 @@
 package com.example.dedus.auth;
 
+import com.example.dedus.auth.request.ChangePasswordRequest;
 import com.example.dedus.auth.request.LoginRequest;
 import com.example.dedus.auth.request.RegisterRequest;
 import com.example.dedus.auth.request.VerifyEmailRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -31,6 +34,12 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/change-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(Long.parseLong(jwt.getSubject()), request.currentPassword(), request.newPassword());
     }
 
     @PostMapping("/verify-email")

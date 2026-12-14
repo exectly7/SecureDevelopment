@@ -53,6 +53,10 @@ public class User {
         return passwordHash;
     }
 
+    public void changePassword(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
     public Set<UserRole> getRole() {
         return Set.copyOf(roles);
     }
