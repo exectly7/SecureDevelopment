@@ -1,14 +1,13 @@
-import {useCallback, useState} from "react";
+import {useState} from "react";
 import {Link, Navigate, useParams, useSearchParams} from "react-router";
 import useAuth from "../../hooks/auth/useAuth.ts";
 import useOrderAction from "../../hooks/orders/useOrderAction.ts";
 import useOrderRequest from "../../hooks/orders/useOrderRequest.ts";
 import {type EngineerQueue, getOrdersPage, parseOrderId} from "../../model/order.ts";
-import {completeRepair, getQueue} from "../../scripts/orders/engineerOrders.ts";
+import {completeRepair} from "../../scripts/orders/engineerOrders.ts";
 import {getOrder} from "../../scripts/orders/getOrder.ts";
 import OrderSearch from "../../components/orders/OrderSearch.tsx";
-import OrdersList from "../../components/orders/OrdersList.tsx";
-import PageSelector from "../../components/orders/PageSelector.tsx";
+import QueueList from "../../components/orders/QueueList.tsx";
 import OrderSummary from "../../components/orders/OrderSummary.tsx";
 import ProposalForm from "../../components/orders/ProposalForm.tsx";
 import "../StaffPage.css";
@@ -44,6 +43,9 @@ export default function EngineerOrdersPage({queue}: EngineerOrdersProps) {
                         <Link to="/engineer/diagnostics" aria-current={queue === "diagnostics" ? "page" : undefined}>
                             Диагностика
                         </Link>
+                        <Link to="/engineer/waiting" aria-current={queue === "waiting" ? "page" : undefined}>
+                            Ждут решения клиента
+                        </Link>
                         <Link to="/engineer/repairs" aria-current={queue === "repairs" ? "page" : undefined}>
                             В ремонте
                         </Link>
@@ -52,24 +54,6 @@ export default function EngineerOrdersPage({queue}: EngineerOrdersProps) {
                 </>
             )}
         </div>
-    )
-}
-
-function QueueList({queue, page}: EngineerOrdersProps & {page: number}) {
-    const load = useCallback((token: string, page: number, signal: AbortSignal) => {
-        return getQueue(token, queue, page, signal);
-    }, [queue]);
-    const state = useOrderRequest(load, page, "Не удалось загрузить заказы");
-
-    if (state.status === "loading") return <p>Загрузка...</p>;
-    if (state.status === "error") return <p role="alert">{state.message}</p>;
-
-    return (
-        <>
-            {!state.data.length && <p>На этой странице нет заказов</p>}
-            <OrdersList orders={state.data} page={page} basePath={`/engineer/${queue}`}/>
-            <PageSelector page={page} count={state.data.length}/>
-        </>
     )
 }
 

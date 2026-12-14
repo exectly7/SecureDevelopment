@@ -21,8 +21,9 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.timeout;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "orders.mail.initial-delay=1h")
 class SessionApiTests {
     @LocalServerPort
     private int port;
@@ -86,7 +87,55 @@ class SessionApiTests {
                 """.formatted(email);
         assertEquals(204, post("resend-verification-code", null, null, body).statusCode());
         assertEquals(204, post("resend-verification-code", null, null, body).statusCode());
-        verify(mailSender).send(any(SimpleMailMessage.class));
+        verify(mailSender, timeout(2000)).send(any(SimpleMailMessage.class));
+    }
+
+    private String sentCode() {
+        var message = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender, timeout(2000)).send(message.capture());
+        assertEquals(email, message.getValue().getTo()[0]);
+        var matcher = java.util.regex.Pattern.compile("[0-9]{6}").matcher(message.getValue().getText());
+        assertTrue(matcher.find());
+        return matcher.group();
+    }
+
+    @Test
+    void duplicateRegistrationIsNeutralAndConfirmationBindsPassword() throws Exception {
+        String body = """
+                {"email":" %s ","password":"password2"}
+                """.formatted(email.toUpperCase());
+        assertEquals(204, post("register", null, null, body).statusCode());
+        assertEquals(204, post("register", null, null, body.toLowerCase()).statusCode());
+        String code = """
+                {"email":"%s","password":"password1","code":"%s"}
+                """.formatted(email, sentCode());
+        assertEquals(400, post("reset-password", null, null, code).statusCode());
+        assertEquals(204, post("verify-email", null, null, code).statusCode());
+        assertEquals(400, post("verify-email", null, null, code).statusCode());
+        assertEquals(204, post("register", null, null, body).statusCode());
+        assertEquals(200, login().statusCode());
+    }
+
+    @Test
+    void resetIsSingleUseAndRevokesSessions() throws Exception {
+        String cookie = cookie(loginVerified());
+        String request = """
+                {"email":"%s"}
+                """;
+        for (String address : new String[]{UUID.randomUUID() + "@example.org", email, email}) {
+            assertEquals(204, post("forgot-password", null, null, request.formatted(address)).statusCode());
+        }
+        String body = """
+                {"email":"%s","code":"%s","password":"password2"}
+                """.formatted(email, sentCode());
+        assertEquals(400, post("verify-email", null, null, body).statusCode());
+        assertEquals(204, post("reset-password", null, null, body).statusCode());
+        assertEquals(400, post("reset-password", null, null, body).statusCode());
+        assertEquals(401, post("refresh", cookie, null, "").statusCode());
+        assertEquals(401, login().statusCode());
+        assertEquals(200, post("login", null, null, """
+                {"email":"%s","password":"password2"}
+                """.formatted(email)).statusCode());
     }
 
     private HttpResponse<String> loginVerified() throws Exception {

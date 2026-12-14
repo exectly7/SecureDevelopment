@@ -1,5 +1,6 @@
 package com.example.dedus.order;
 
+import com.example.dedus.order.photo.PhotoController;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -11,7 +12,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
-@RestControllerAdvice(assignableTypes = {RepairOrderController.class, CatalogController.class})
+@RestControllerAdvice(assignableTypes = {RepairOrderController.class, CatalogController.class, PhotoController.class})
 public class RepairOrderExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
@@ -33,7 +34,7 @@ public class RepairOrderExceptionHandler {
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ProblemDetail handleUnsupportedContentType() {
         return problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_CONTENT_TYPE",
-                "Отправьте тело запроса в формате JSON");
+                "Неподдерживаемый формат запроса");
     }
 
     private ProblemDetail problem(HttpStatus status, String code, String message) {

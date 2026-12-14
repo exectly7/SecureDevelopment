@@ -1,0 +1,18 @@
+.order-photos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.75rem 0;
+}
+
+.order-photos img {
+    width: 8rem;
+    height: 6rem;
+    object-fit: cover;
+}
+
+.order-photos + label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}

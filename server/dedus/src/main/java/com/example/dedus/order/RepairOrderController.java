@@ -71,6 +71,20 @@ public class RepairOrderController {
         return service.listDiagnostics(actorId(jwt), page);
     }
 
+    @GetMapping("/intake")
+    public List<RepairOrderResponse> listIntake(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page) {
+        return service.listIntake(actorId(jwt), page);
+    }
+
+    @GetMapping("/waiting")
+    public List<RepairOrderResponse> listWaiting(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page) {
+        return service.listWaiting(actorId(jwt), page);
+    }
+
     @GetMapping("/repairs")
     public List<RepairOrderResponse> listRepairs(
             @AuthenticationPrincipal Jwt jwt,

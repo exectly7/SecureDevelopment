@@ -68,6 +68,29 @@ export default function AuthProvider({children}: {children: ReactNode}) {
         return () => clearTimeout(timer);
     }, [session, refresh]);
 
+    useEffect(() => {
+        if (!session) return;
+
+        async function checkRoles() {
+            if (!session || pending.current) return;
+            try {
+                const user = await getCurrentUser(session.token);
+                if (current.current !== session || pending.current) return;
+                const roles = session.user.roles;
+                if (user.roles.length !== roles.length || user.roles.some(role => !roles.includes(role))) {
+                    saveSession({...session, user});
+                }
+            } catch (error) {
+                if (error instanceof HttpError && error.status === 401) {
+                    await refresh(session).catch(() => {});
+                }
+            }
+        }
+
+        window.addEventListener("focus", checkRoles);
+        return () => window.removeEventListener("focus", checkRoles);
+    }, [session, refresh, saveSession]);
+
     function clearSession() {
         saveSession(null);
     }

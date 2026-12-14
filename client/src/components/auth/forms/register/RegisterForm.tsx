@@ -1,6 +1,7 @@
 import "../AuthForm.css";
-import {Link, useNavigate} from "react-router";
+import {Link} from "react-router";
 import {type SubmitEvent, useState} from "react";
+import CodeForm from "../code/CodeForm.tsx";
 import AuthFormField from "../AuthFormField.tsx";
 import useRegister from "../../../../hooks/auth/useRegister.ts";
 import RegisterPasswordInput from "./RegisterPasswordInput.tsx";
@@ -9,6 +10,7 @@ import RegisterPasswordChecker from "./RegisterPasswordChecker.tsx";
 import AuthErrorLabel from "../AuthErrorLabel.tsx";
 
 export default function RegisterForm() {
+    const [confirming, setConfirming] = useState(false);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [passwordRepeat, setPasswordRepeat] = useState("");
@@ -16,7 +18,6 @@ export default function RegisterForm() {
     const [showPasswords, setShowPasswords] = useState(false);
 
     const {submit, state} = useRegister();
-    const navigate = useNavigate();
 
     const passwordChecks = getPasswordChecks(password, passwordRepeat);
     const isPasswordValid = passwordChecks.filter(check => !check.passed).length === 0;
@@ -28,13 +29,10 @@ export default function RegisterForm() {
             return;
         }
 
-        let isSuccessful = await submit({email, password});
-
-        if (isSuccessful) {
-            const query = new URLSearchParams({email});
-            navigate(`/code?${query}`, { replace: true });
-        }
+        if (await submit({email, password})) setConfirming(true);
     }
+
+    if (confirming) return <CodeForm email={email} initialPassword={password}/>;
 
     return (
         <form className="auth-form" onSubmit={handleRegister}>

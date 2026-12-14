@@ -5,14 +5,16 @@ import useAuth from "../../hooks/auth/useAuth.ts";
 export default function ProfileInfo() {
     const {session, logout} = useAuth();
 
+    function handleLogout() {
+        if (window.confirm("Выйти из аккаунта?")) logout();
+    }
+
     return (
         <div className="profile-info">
             {session ? (
                 <>
-                    {session.user.roles.includes("CLIENT") &&
-                        <Link to="/orders" className="profile-info__button">Мои заказы</Link>}
                     <Link to="/profile" className="profile-info__button">Профиль</Link>
-                    <button type="button" onClick={logout}>Выйти</button>
+                    <button type="button" onClick={handleLogout}>Выйти</button>
                 </>
             ) : (
                 <Link to="/login" className="profile-info__button">Войти</Link>

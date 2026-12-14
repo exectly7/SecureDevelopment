@@ -1,11 +1,13 @@
 import {type SubmitEvent, useState} from "react";
 import {Link, useNavigate} from "react-router";
+import CodeForm from "../code/CodeForm.tsx";
 import AuthFormField from "../AuthFormField.tsx";
 import useLogin from "../../../../hooks/auth/useLogin.ts";
 import "../AuthForm.css";
 import AuthErrorLabel from "../AuthErrorLabel.tsx";
 
 export default function LoginForm() {
+    const [confirming, setConfirming] = useState(false);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
 
@@ -24,11 +26,13 @@ export default function LoginForm() {
         const result = await submit({email, password});
 
         if (result === "verify") {
-            navigate(`/code?${new URLSearchParams({email})}`, {replace: true});
+            setConfirming(true);
         } else if (result === "success") {
             navigate('/', { replace: true })
         }
     }
+
+    if (confirming) return <CodeForm email={email} initialPassword={password}/>;
 
     return (
         <form className="auth-form" onSubmit={handleLogin}>

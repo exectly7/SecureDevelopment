@@ -11,15 +11,11 @@ import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
-    boolean existsByEmail(String email);
-
-    User findByEmail(String email);
-
-    User findUserById(Long id);
+    List<User> findByEmailContainingIgnoreCase(String email, Pageable pageable);
 
     List<User> findByEmailVerifiedTrueAndRolesContaining(UserRole role, Pageable pageable);
 
-    List<User> findByEmailAndEmailVerifiedTrueAndRolesContaining(String email, UserRole role, Pageable pageable);
+    List<User> findByEmailIgnoreCaseAndEmailVerifiedTrueAndRolesContaining(String email, UserRole role, Pageable pageable);
 
     Optional<User> findByIdAndEmailVerifiedTrueAndRolesContaining(long id, UserRole role);
 
@@ -27,6 +23,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findForUpdateById(Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select u from User u where u.email = :email")
+    @Query("select u from User u where lower(trim(u.email)) = lower(:email)")
     Optional<User> findByEmailForUpdate(@Param("email") String email);
 }

@@ -18,6 +18,10 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.mockito.ArgumentCaptor;
+import com.example.dedus.order.photo.PhotoStorage;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import javax.imageio.ImageIO;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -42,6 +46,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RepairOrderApiTests {
     @MockitoBean
     private JavaMailSender mailSender;
+    @MockitoBean
+    private PhotoStorage storage;
     @Autowired
     private OrderNotificationSender notificationSender;
     private static final String ORDERS = "/api/orders";
@@ -479,6 +485,70 @@ class RepairOrderApiTests {
                 select count(*) from order_notifications where order_id = ? and status = 'SENT'
                 """, Integer.class, orderId));
         assertEquals("READY", json(send("GET", path, owner, null), 200).get("status").stringValue());
+    }
+
+    @Test
+    void onlyVerifiedSuperuserCanSearchAccounts() throws Exception {
+        var target = user(CLIENT, true);
+        String query = "/api/user?email=" + target.getEmail().substring(0, 20).toUpperCase();
+        assertEquals(403, send("GET", query, user(ADMIN, true), null).statusCode());
+        assertEquals(403, send("GET", query, user(SUPERUSER, false), null).statusCode());
+        var result = json(send("GET", query, user(SUPERUSER, true), null), 200);
+        assertEquals(1, result.size());
+        assertEquals(4, result.get(0).size());
+        assertEquals(target.getEmail(), result.get(0).get("email").stringValue());
+    }
+
+    @Test
+    void queuesRespectRolesAndProposalRequiresDiagnosisAndDuration() throws Exception {
+        var admin = user(ADMIN, true);
+        var engineer = user(ENGINEER, true);
+        int id = create(admin, user(CLIENT, true));
+        assertEquals(403, send("GET", ORDERS + "/intake", engineer, null).statusCode());
+        assertEquals(403, send("GET", ORDERS + "/waiting", admin, null).statusCode());
+        assertTrue(containsOrder(json(send("GET", ORDERS + "/intake", admin, null), 200), id));
+        String proposal = ORDERS + "/" + id + "/proposal";
+        for (String body : new String[]{
+                """
+                {"repairWorks":[],"components":[],"diagnosis":" ","estimatedDays":2}
+                """,
+                """
+                {"repairWorks":[],"components":[],"diagnosis":"OK"}
+                """}) {
+            assertEquals(400, send("PUT", proposal, engineer, body).statusCode());
+        }
+        publishDiagnosis(id);
+        assertTrue(containsOrder(json(send("GET", ORDERS + "/waiting", engineer, null), 200), id));
+    }
+
+    @Test
+    void photosRequireIntakeAndOrderAccess() throws Exception {
+        var owner = user(CLIENT, true);
+        var admin = user(ADMIN, true);
+        int id = create(admin, owner);
+        String path = ORDERS + "/" + id + "/photos";
+        org.mockito.Mockito.when(storage.enabled()).thenReturn(true);
+        var image = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", image);
+        assertEquals(403, upload(path, owner, image.toByteArray()).statusCode());
+        assertEquals(400, upload(path, admin, new byte[3]).statusCode());
+        String photo = json(upload(path, admin, image.toByteArray()), 201).stringValue();
+        var jpeg = ArgumentCaptor.forClass(byte[].class);
+        org.mockito.Mockito.verify(storage).save(org.mockito.Mockito.eq(UUID.fromString(photo)), jpeg.capture());
+        assertEquals(255, jpeg.getValue()[0] & 255);
+        org.mockito.Mockito.when(storage.read(UUID.fromString(photo))).thenReturn(jpeg.getValue());
+        assertEquals(404, send("GET", path + "/" + photo, user(CLIENT, true), null).statusCode());
+        assertEquals(200, send("GET", path + "/" + photo, owner, null).statusCode());
+        publishDiagnosis(id);
+        assertEquals(409, upload(path, admin, image.toByteArray()).statusCode());
+    }
+
+    private HttpResponse<String> upload(String path, User actor, byte[] bytes) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .header("Content-Type", "image/png")
+                .header("Authorization", "Bearer " + jwtService.createToken(actor))
+                .POST(HttpRequest.BodyPublishers.ofByteArray(bytes)).build();
+        return http.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private User user(UserRole role, boolean verified) {

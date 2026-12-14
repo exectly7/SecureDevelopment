@@ -1,6 +1,9 @@
 package com.example.dedus.user;
 
-import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Size;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -16,6 +19,13 @@ public class UserController {
 
     public UserController(UserService userService) {
         this.userService = userService;
+    }
+
+    @GetMapping
+    public List<CurrentUserResponse> list(@AuthenticationPrincipal Jwt jwt,
+                                          @RequestParam(defaultValue = "") @Size(max = 320) String email,
+                                          @RequestParam(defaultValue = "0") @Min(0) @Max(100000000) int page) {
+        return userService.list(Long.parseLong(jwt.getSubject()), email.strip(), page);
     }
 
     @GetMapping("/me")

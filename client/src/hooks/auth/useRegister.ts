@@ -20,6 +20,9 @@ export default function useRegister() {
 
             if (err instanceof HttpError) {
                 switch (err.status) {
+                    case 429:
+                        errorMessage = "Слишком много попыток. Попробуйте позже.";
+                        break;
                     case 400:
                         errorMessage = "Проверьте почту и пароль";
                         break;

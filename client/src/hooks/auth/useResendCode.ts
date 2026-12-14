@@ -21,6 +21,9 @@ export default function useResendCode() {
 
             if (err instanceof HttpError) {
                 switch (err.status) {
+                    case 429:
+                        errorMessage = "Слишком много попыток. Попробуйте позже.";
+                        break;
                     case 400:
                         errorMessage = "Проверьте адрес почты";
                         break;

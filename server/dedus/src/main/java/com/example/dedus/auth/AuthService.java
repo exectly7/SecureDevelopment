@@ -1,10 +1,9 @@
 package com.example.dedus.auth;
 
-import com.example.dedus.auth.exeption.EmailAlreadyInUseException;
 import com.example.dedus.auth.exeption.InvalidEmailCodeException;
 import com.example.dedus.auth.request.LoginRequest;
 import com.example.dedus.auth.request.RegisterRequest;
-import com.example.dedus.auth.request.VerifyEmailRequest;
+import com.example.dedus.auth.request.CodePasswordRequest;
 import com.example.dedus.auth.smtp.VerificationMailSender;
 import com.example.dedus.auth.verification.EmailVerificationCode;
 import com.example.dedus.auth.verification.EmailVerificationCodeRepository;
@@ -55,17 +54,19 @@ public class AuthService {
 
     @Transactional
     public void register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
-            throw new EmailAlreadyInUseException();
+        String hash = encodePassword(request.password());
+        User user = userRepository.findByEmailForUpdate(request.email()).orElse(null);
+        if (user == null) {
+            user = userRepository.save(new User(request.email(), hash));
         }
+        if (!user.isEmailVerified()) sendCode(user);
+    }
 
-        User user = new User(
-                request.email(),
-                passwordEncoder.encode(request.password())
-        );
-        userRepository.save(user);
-
-        issueVerificationCode(user, null, Instant.now());
+    private String encodePassword(String password) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        return passwordEncoder.encode(password);
     }
 
     record Session(AuthResponse access, String refreshToken, Instant expiresAt) {}
@@ -143,15 +144,28 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         user.changePassword(passwordEncoder.encode(newPassword));
+        emailVerificationCodeRepository.deleteById(userId);
         refreshTokens.revokeAll(userId);
     }
 
     @Transactional(dontRollbackOn = InvalidEmailCodeException.class)
-    public void verifyEmail(VerifyEmailRequest request) {
-        User user = userRepository.findByEmailForUpdate(request.email()).orElse(null);
-        if (user == null || user.isEmailVerified()) {
-            throw new InvalidEmailCodeException();
-        }
+    public void verifyEmail(CodePasswordRequest request) {
+        User user = consumeCode(request.email(), request.code(), false);
+        // Только владелец почты выбирает окончательный пароль, даже при повторной регистрации.
+        user.changePassword(encodePassword(request.password()));
+        user.markEmailVerified();
+    }
+
+    @Transactional(dontRollbackOn = InvalidEmailCodeException.class)
+    public void resetPassword(CodePasswordRequest request) {
+        User user = consumeCode(request.email(), request.code(), true);
+        user.changePassword(encodePassword(request.password()));
+        refreshTokens.revokeAll(user.getId());
+    }
+
+    private User consumeCode(String email, String value, boolean reset) {
+        User user = userRepository.findByEmailForUpdate(email).orElseThrow(InvalidEmailCodeException::new);
+        if (user.isEmailVerified() != reset) throw new InvalidEmailCodeException();
 
         var code = emailVerificationCodeRepository.findById(user.getId())
                 .orElseThrow(InvalidEmailCodeException::new);
@@ -161,22 +175,26 @@ public class AuthService {
             throw new InvalidEmailCodeException();
         }
 
-        if (!passwordEncoder.matches(request.code(), code.getCodeHash())) {
+        if (!passwordEncoder.matches(value, code.getCodeHash())) {
             code.recordFailedAttempt();
             throw new InvalidEmailCodeException();
         }
 
-        user.markEmailVerified();
         emailVerificationCodeRepository.delete(code);
+        return user;
     }
 
     @Transactional
     public void resendVerificationCode(String email) {
-        User user = userRepository.findByEmailForUpdate(email).orElse(null);
-        if (user == null || user.isEmailVerified()) {
-            return;
-        }
+        userRepository.findByEmailForUpdate(email).filter(user -> !user.isEmailVerified()).ifPresent(this::sendCode);
+    }
 
+    @Transactional
+    public void requestPasswordReset(String email) {
+        userRepository.findByEmailForUpdate(email).filter(User::isEmailVerified).ifPresent(this::sendCode);
+    }
+
+    private void sendCode(User user) {
         var currentCode = emailVerificationCodeRepository.findById(user.getId()).orElse(null);
         Instant now = Instant.now();
 
@@ -209,7 +227,7 @@ public class AuthService {
             currentCode.replaceCode(codeHash, expiresAt, now);
         }
         eventPublisher.publishEvent(
-                new VerificationMailSender.CodeIssued(user.getEmail(), rawCode)
+                new VerificationMailSender.CodeIssued(user.getEmail(), rawCode, user.isEmailVerified())
         );
     }
 

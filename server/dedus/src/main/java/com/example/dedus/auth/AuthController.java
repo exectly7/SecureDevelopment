@@ -1,14 +1,16 @@
 package com.example.dedus.auth;
 
+import com.example.dedus.auth.exeption.InvalidEmailCodeException;
 import com.example.dedus.auth.request.ChangePasswordRequest;
 import com.example.dedus.auth.request.LoginRequest;
 import com.example.dedus.auth.request.RegisterRequest;
-import com.example.dedus.auth.request.VerifyEmailRequest;
+import com.example.dedus.auth.request.CodePasswordRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -18,21 +20,20 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
     private final AuthService authService;
-    private final Map<String, Integer> resendCounts = new HashMap<>();
-    private Instant resetAt = Instant.now().plusSeconds(600);
+    private final AuthRateLimit rateLimit;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, AuthRateLimit rateLimit) {
         this.authService = authService;
+        this.rateLimit = rateLimit;
     }
 
     @GetMapping("/ping")
@@ -43,7 +44,14 @@ public class AuthController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void register(@Valid @RequestBody RegisterRequest request) {
-        authService.register(request);
+        try {
+            authService.register(request);
+        } catch (DataIntegrityViolationException ex) {
+            // Две одновременные регистрации одного адреса.
+            if (!(ex.getMostSpecificCause() instanceof SQLException sql)
+                    || !"23505".equals(sql.getSQLState())) throw ex;
+            authService.resendVerificationCode(request.email());
+        }
     }
 
     @PostMapping(value = "/login", consumes = "application/json")
@@ -94,27 +102,45 @@ public class AuthController {
 
     @PostMapping("/verify-email")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+    public void verifyEmail(@Valid @RequestBody CodePasswordRequest request) {
         authService.verifyEmail(request);
     }
 
     @PostMapping("/resend-verification-code")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void resendVerificationCode(@Valid @RequestBody ResendRequest request, HttpServletRequest http) {
-        if (allowResend(http.getRemoteAddr())) {
-            authService.resendVerificationCode(request.email());
+    public void resendVerificationCode(@Valid @RequestBody EmailRequest request) {
+        authService.resendVerificationCode(request.email());
+    }
+
+    @PostMapping("/forgot-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void forgotPassword(@Valid @RequestBody EmailRequest request) {
+        authService.requestPasswordReset(request.email());
+    }
+
+    @PostMapping("/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody CodePasswordRequest request) {
+        authService.resetPassword(request);
+    }
+
+    public record EmailRequest(@NotBlank @Email @Size(max = 320) String email) {
+        public EmailRequest {
+            if (email != null) email = email.strip();
         }
     }
 
-    public record ResendRequest(@NotBlank @Email @Size(max = 320) String email) {}
+    @ExceptionHandler(InvalidEmailCodeException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public void invalidCode() {}
 
-    private synchronized boolean allowResend(String address) {
-        Instant now = Instant.now();
-        if (!now.isBefore(resetAt)) {
-            resendCounts.clear();
-            resetAt = now.plusSeconds(600);
+    @ModelAttribute
+    public void limitAttempts(HttpServletRequest http) {
+        String path = http.getServletPath();
+        String action = path.substring(path.lastIndexOf('/') + 1);
+        if (action.equals("ping") || action.equals("refresh") || action.equals("logout")) return;
+        if (!rateLimit.allow(action, http.getRemoteAddr())) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         }
-        if (resendCounts.size() >= 10000 && !resendCounts.containsKey(address)) return false;
-        return resendCounts.merge(address, 1, Integer::sum) <= 20;
     }
 }

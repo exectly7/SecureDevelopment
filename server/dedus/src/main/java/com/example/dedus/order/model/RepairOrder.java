@@ -6,7 +6,10 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 @Entity
 @Table(name = "repair_orders")
@@ -52,6 +55,20 @@ public class RepairOrder {
 
     @Enumerated(EnumType.STRING)
     private RepairDecision decision;
+
+    @ElementCollection
+    @CollectionTable(name = "order_photos", joinColumns = @JoinColumn(name = "order_id"))
+    @OrderColumn(name = "position_index")
+    @Column(name = "photo_id", nullable = false)
+    private List<UUID> photos = new ArrayList<>();
+
+    public List<UUID> getPhotos() {
+        return List.copyOf(photos);
+    }
+
+    public void addPhoto(UUID id) {
+        photos.add(id);
+    }
 
     protected RepairOrder() {
     }

@@ -1,26 +1,13 @@
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {Navigate} from "react-router";
 import useAuth from "../hooks/auth/useAuth.ts";
 import useAuthorizedRequest from "../hooks/fetch/useAuthorizedRequest.ts";
-import {roleLabels, type StaffRole, staffRoles} from "../model/user.ts";
-import {changeRole, type RoleAction} from "../scripts/auth/changeRole.ts";
+import {type CurrentUser, roleLabels, type StaffRole, staffRoles} from "../model/user.ts";
+import {changeRole} from "../scripts/auth/changeRole.ts";
 import {getCurrentUser} from "../scripts/auth/getCurrentUser.ts";
-import HttpError, {getRequestErrorMessage} from "../scripts/fetch/httpError.ts";
+import {getUsers} from "../scripts/auth/getUsers.ts";
+import {getRequestErrorMessage} from "../scripts/fetch/httpError.ts";
 import "./StaffPage.css";
-
-function isUserId(value: string) {
-    return /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
-}
-
-function roleError(error: unknown) {
-    if (error instanceof HttpError) {
-        if (error.status === 403) return "Нет прав для управления ролями";
-        if (error.status === 404) return "Аккаунт не найден";
-        if (error.status === 400) return "Проверьте номер аккаунта и роль";
-    }
-
-    return getRequestErrorMessage(error, "Не удалось изменить роль. Попробуйте ещё раз.");
-}
 
 export default function UserRolesPage() {
     const {session} = useAuth();
@@ -32,50 +19,54 @@ export default function UserRolesPage() {
 }
 
 function RoleEditor() {
-    const {session, getSession, login} = useAuth();
+    const {getSession, login} = useAuth();
     const authorizedRequest = useAuthorizedRequest();
-    const [userId, setUserId] = useState("");
+    const [query, setQuery] = useState("");
+    const [email, setEmail] = useState("");
+    const [page, setPage] = useState(0);
+    const [revision, setRevision] = useState(0);
+    const [users, setUsers] = useState<CurrentUser[] | null>(null);
     const [pending, setPending] = useState(false);
-    const [message, setMessage] = useState("");
     const [error, setError] = useState("");
-    const valid = isUserId(userId);
 
-    function handleUserChange(value: string) {
-        setUserId(value.trim());
-        setMessage("");
+    useEffect(() => {
+        const controller = new AbortController();
+        const {signal} = controller;
+        authorizedRequest(token => getUsers(token, email, page, signal))
+            .then(result => {
+                if (!signal.aborted) setUsers(result);
+            })
+            .catch(error => {
+                if (!signal.aborted) setError(getRequestErrorMessage(error, "Не удалось загрузить пользователей"));
+            });
+        return () => controller.abort();
+    }, [authorizedRequest, email, page, revision]);
+
+    function load(nextPage: number, filter = email) {
         setError("");
+        setUsers(null);
+        setEmail(filter);
+        setPage(nextPage);
+        setRevision(value => value + 1);
     }
 
-    async function reloadOwnRoles() {
-        const session = getSession();
-        if (!session || String(session.user.id) !== userId) return;
-
-        try {
-            const user = await authorizedRequest(token => getCurrentUser(token));
-            const current = getSession();
-            if (current?.user.id === user.id) login({...current, user});
-        } catch {
-            setError("Обновите страницу, чтобы увидеть свои роли.");
-        }
-    }
-
-    async function handleRole(role: StaffRole, action: RoleAction) {
-        if (!valid || pending) return;
-
-        const verb = action === "grant" ? "Назначить" : "Отозвать";
-        if (!window.confirm(`${verb} роль «${roleLabels[role]}» для аккаунта №${userId}?`)) return;
+    async function handleRole(user: CurrentUser, role: StaffRole) {
+        const revoke = user.roles.includes(role);
+        const verb = revoke ? "Отозвать" : "Назначить";
+        if (pending || !window.confirm(`${verb} роль «${roleLabels[role]}» для ${user.email}?`)) return;
 
         setPending(true);
         setError("");
-        setMessage("");
         try {
-            await authorizedRequest(token => changeRole(token, userId, role, action));
-            const result = action === "grant" ? "назначена" : "отозвана";
-            setMessage(`Аккаунт №${userId}. Роль «${roleLabels[role]}» ${result}.`);
-
-            await reloadOwnRoles();
+            await authorizedRequest(token => changeRole(token, String(user.id), role, revoke ? "revoke" : "grant"));
+            load(page);
+            if (getSession()?.user.id === user.id) {
+                const updated = await authorizedRequest(token => getCurrentUser(token));
+                const current = getSession();
+                if (current?.user.id === updated.id) login({...current, user: updated});
+            }
         } catch (error) {
-            setError(roleError(error));
+            setError(getRequestErrorMessage(error, "Не удалось обновить роли. Проверьте данные аккаунта."));
         } finally {
             setPending(false);
         }
@@ -84,21 +75,39 @@ function RoleEditor() {
     return (
         <div className="staff-page">
             <h1>Управление ролями</h1>
-            <label htmlFor="account-number">Номер аккаунта из профиля пользователя</label>
-            <input id="account-number" inputMode="numeric" value={userId} disabled={pending}
-                   onChange={event => handleUserChange(event.target.value)}/>
-            {userId && !valid && <p role="alert">Проверьте номер аккаунта</p>}
-            {session && userId === String(session.user.id) &&
-                <p>Ваши роли — {session.user.roles.map(role => roleLabels[role]).join(", ")}</p>}
-            {staffRoles.map(role => (
-                <div className="intake-row" role="group" aria-label={roleLabels[role]} key={role}>
-                    <p>{roleLabels[role]}</p>
-                    <button disabled={!valid || pending} onClick={() => handleRole(role, "grant")}>Назначить</button>
-                    <button disabled={!valid || pending} onClick={() => handleRole(role, "revoke")}>Отозвать</button>
-                </div>
-            ))}
-            {message && <p role="status">{message}</p>}
+            <form className="intake-row" onSubmit={event => {
+                event.preventDefault();
+                load(0, query.trim());
+            }}>
+                <input type="search" aria-label="Поиск по почте" placeholder="Почта или часть адреса"
+                       value={query} maxLength={320} onChange={event => setQuery(event.target.value)}/>
+                <button disabled={pending}>Найти</button>
+            </form>
             {error && <p role="alert">{error}</p>}
+            {!users && !error && <p>Загрузка...</p>}
+            {users?.length === 0 && <p>На этой странице нет пользователей</p>}
+            {users?.map(user => (
+                <section key={user.id}>
+                    <h2>{user.email} · №{user.id}</h2>
+                    <p>{user.roles.map(role => roleLabels[role]).join(", ")}</p>
+                    {!user.emailVerified ? <p>Почта не подтверждена</p> : (
+                        <div className="intake-row">
+                            {staffRoles.map(role => (
+                                <button key={role} disabled={pending} onClick={() => handleRole(user, role)}>
+                                    {user.roles.includes(role) ? "Отозвать" : "Назначить"} · {roleLabels[role]}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </section>
+            ))}
+            {(page > 0 || users?.length === 10) && (
+                <nav className="intake-row">
+                    {page > 0 && <button disabled={pending} onClick={() => load(page - 1)}>← Назад</button>}
+                    <p>Страница {page + 1}</p>
+                    {users?.length === 10 && <button disabled={pending} onClick={() => load(page + 1)}>Далее →</button>}
+                </nav>
+            )}
         </div>
     )
 }

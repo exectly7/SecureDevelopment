@@ -31,7 +31,7 @@ export interface ProposalItem {
 }
 
 export type CatalogItem = Omit<ProposalItem, "quantity">;
-export type EngineerQueue = "diagnostics" | "repairs";
+export type EngineerQueue = "diagnostics" | "waiting" | "repairs";
 
 export interface RepairProposal {
     diagnosis: string | null;

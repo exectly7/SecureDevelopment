@@ -9,6 +9,10 @@ export default function CommonLayout() {
     const {session} = useAuth();
     const links: LinkButton[] = [];
 
+    if (session?.user.roles.includes("CLIENT")) {
+        links.push({label: "Мои заказы", url: "/orders"});
+    }
+
     if (session?.user.roles.includes("ADMIN")) {
         links.push({label: "Приёмка", url: "/admin/orders"});
     }

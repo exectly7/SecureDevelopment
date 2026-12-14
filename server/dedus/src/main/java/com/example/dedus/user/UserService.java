@@ -3,6 +3,10 @@ package com.example.dedus.user;
 import com.example.dedus.auth.exeption.UserNotFoundException;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+
+import java.util.List;
 
 @Service
 public class UserService {
@@ -16,48 +20,45 @@ public class UserService {
     @Transactional
     public CurrentUserResponse getCurrentUser(long actorId) {
         User user = userRepository.findById(actorId).orElseThrow(AuthenticatedUserNotFoundException::new);
+        return response(user);
+    }
+
+    private CurrentUserResponse response(User user) {
         return new CurrentUserResponse(user.getId(), user.getEmail(), user.isEmailVerified(), user.getRole());
     }
 
     @Transactional
-    public void giveRole(Long actorId, Long userId, UserRole role) {
-        User actor = userRepository.findUserById(actorId);
-        if (actor == null) {
-            throw new AuthenticatedUserNotFoundException();
-        }
-        if (!actor.getRole().contains(UserRole.SUPERUSER)) {
+    public List<CurrentUserResponse> list(long actorId, String email, int page) {
+        requireSuperuser(actorId);
+        var pageable = PageRequest.of(page, 10, Sort.by("id"));
+        return userRepository.findByEmailContainingIgnoreCase(email, pageable).stream().map(this::response).toList();
+    }
+
+    private void requireSuperuser(long actorId) {
+        User actor = userRepository.findById(actorId).orElseThrow(AuthenticatedUserNotFoundException::new);
+        if (!actor.isEmailVerified() || !actor.getRole().contains(UserRole.SUPERUSER)) {
             throw new InsufficientRoleException(UserRole.SUPERUSER);
         }
+    }
+
+    private User roleTarget(long actorId, long userId, UserRole role) {
+        requireSuperuser(actorId);
         if (role != UserRole.ADMIN && role != UserRole.ENGINEER) {
             throw new RoleNotAssignableException(role);
         }
-        User user = userRepository.findUserById(userId);
-        if (user == null) {
-            throw new UserNotFoundException();
-        }
-        user.addRole(role);
-        userRepository.save(user);
+        return userRepository.findForUpdateById(userId).orElseThrow(UserNotFoundException::new);
+    }
+
+    @Transactional
+    public void giveRole(Long actorId, Long userId, UserRole role) {
+        User target = roleTarget(actorId, userId, role);
+        if (!target.isEmailVerified()) throw new RoleNotAssignableException(role);
+        target.addRole(role);
     }
 
     @Transactional
     public void removeRole(Long actorId, Long userId, UserRole role) {
-        User actor = userRepository.findUserById(actorId);
-        if (actor == null) {
-            throw new AuthenticatedUserNotFoundException();
-        }
-        if (!actor.getRole().contains(UserRole.SUPERUSER)) {
-            throw new InsufficientRoleException(UserRole.SUPERUSER);
-        }
-        if (role != UserRole.ADMIN && role != UserRole.ENGINEER) {
-            throw new RoleNotAssignableException(role);
-        }
-        User user = userRepository.findUserById(userId);
-        if (user == null) {
-            throw new UserNotFoundException();
-        }
-        if (user.getRole().contains(role)) {
-            user.removeRole(role);
-            userRepository.save(user);
-        }
+        User user = roleTarget(actorId, userId, role);
+        user.removeRole(role);
     }
 }
