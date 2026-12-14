@@ -1,4 +1,4 @@
-import {type SubmitEvent, useState} from "react";
+import {type SubmitEvent, useEffect, useState} from "react";
 import CodeInput from "./CodeInput.tsx";
 import "../AuthForm.css";
 import useVerifyEmail from "../../../../hooks/auth/useVerifyEmail.ts";
@@ -8,42 +8,49 @@ import useResendCode from "../../../../hooks/auth/useResendCode.ts";
 
 export default function CodeForm({email}: { email: string }) {
     const [digits, setDigits] = useState<string[]>(["", "", "", "", "", ""]);
-    const {submit: submitVerify, state: verifyState} = useVerifyEmail(); // todo: change to arrays
-    const {submit: resendCode, state: resendState} = useResendCode(); // todo: change to arrays
+    const [seconds, setSeconds] = useState(0);
+    const {submit: submitVerify, state: verifyState} = useVerifyEmail();
+    const {submit: resendCode, state: resendState} = useResendCode();
     const navigate = useNavigate();
+    const pending = verifyState.status === "pending" || resendState.status === "pending";
 
     async function handleSendCode(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (pending || digits.includes("")) return;
 
-        const code = digits.join('');
-
-        let isSuccessful = await submitVerify({email, code});
-
-        if (isSuccessful) {
-            navigate(`/login`, { replace: true });
+        if (await submitVerify({email, code: digits.join("")})) {
+            navigate("/login", {replace: true});
         }
     }
 
+    useEffect(() => {
+        if (seconds === 0) return;
+
+        const timer = setTimeout(() => setSeconds(seconds - 1), 1000);
+        return () => clearTimeout(timer);
+    }, [seconds]);
+
     async function handleResendCode() {
-        await resendCode({email});
+        if (pending || seconds > 0) return;
+
+        if (await resendCode({email})) {
+            setSeconds(60);
+        }
     }
 
     return (
         <form className="auth-form" onSubmit={handleSendCode}>
             <p className="auth-form__label">Проверьте почту {email}</p>
-
-            <CodeInput digits={digits} setDigits={setDigits}></CodeInput>
-
+            <CodeInput digits={digits} setDigits={setDigits}/>
             <AuthErrorLabel state={verifyState}/>
             <AuthErrorLabel state={resendState}/>
-
-            <button className="auth-form__submit-button"
-                    disabled={digits.some(digit => digit === "")}>Подтвердить почту
+            <button className="auth-form__submit-button" disabled={pending || digits.includes("")}>
+                Подтвердить почту
             </button>
-
-            <div className="auth-form__link-block">
-                <button onClick={handleResendCode} className="auth-form__side-button">Отправить код повторно</button>
-            </div>
+            <button type="button" className="auth-form__side-button" disabled={pending || seconds > 0}
+                    onClick={handleResendCode}>
+                {seconds > 0 ? `Повторить через ${seconds} с` : "Отправить код повторно"}
+            </button>
         </form>
     )
 }

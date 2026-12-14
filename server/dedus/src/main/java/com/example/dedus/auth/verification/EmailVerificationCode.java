@@ -43,17 +43,17 @@ public class EmailVerificationCode {
         return expiresAt;
     }
 
-    public int getFailedAttempts() {
-        return failedAttempts;
+    public boolean isLocked(Instant now) {
+        return failedAttempts >= 5 && now.isBefore(expiresAt);
     }
 
     public void recordFailedAttempt() {
         failedAttempts++;
     }
 
-    public void replaceCode(String codeHash, Instant expiresAt) {
+    public void replaceCode(String codeHash, Instant expiresAt, Instant now) {
+        if (!now.isBefore(this.expiresAt)) failedAttempts = 0;
         this.codeHash = codeHash;
         this.expiresAt = expiresAt;
-        this.failedAttempts = 0;
     }
 }

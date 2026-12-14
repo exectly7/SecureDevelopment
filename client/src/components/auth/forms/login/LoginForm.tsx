@@ -14,22 +14,24 @@ export default function LoginForm() {
     const {submit, state} = useLogin();
     const navigate = useNavigate();
 
-    async function handleRegister(event: SubmitEvent<HTMLFormElement>) {
+    async function handleLogin(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
 
         if (state.status === "pending") {
             return;
         }
 
-        let isSuccessful = await submit({email, password});
+        const result = await submit({email, password});
 
-        if (isSuccessful) {
+        if (result === "verify") {
+            navigate(`/code?${new URLSearchParams({email})}`, {replace: true});
+        } else if (result === "success") {
             navigate('/', { replace: true })
         }
     }
 
     return (
-        <form className="auth-form" onSubmit={handleRegister}>
+        <form className="auth-form" onSubmit={handleLogin}>
             <AuthFormField value={email} setValue={setEmail} label="Электронная почта" type="email"></AuthFormField>
 
             <AuthFormField value={password} setValue={setPassword} label="Пароль" type={showPassword ? "text" : "password"}/>
