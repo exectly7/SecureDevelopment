@@ -60,7 +60,7 @@ function ClientList({email, onSelect, currentId}: ClientPickerProps & {email: st
             {state.data.length === 0 && <p>Клиенты не найдены</p>}
             {state.data.map(client => (
                 <button key={client.id} disabled={currentId === client.id} onClick={() => onSelect(client)}>
-                    {client.email} · №{client.id}
+                    {client.email} [{client.id}]
                 </button>
             ))}
             {(page > 0 || hasNext) && (

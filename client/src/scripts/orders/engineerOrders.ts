@@ -1,7 +1,7 @@
 import {sendAuthorizedRequest} from "../fetch/authorizedRequest.ts";
 import type {CatalogItem, EngineerQueue, Order, OrderDetails, ProposalItem} from "../../model/order.ts";
 
-export async function getQueue(token: string, queue: EngineerQueue, page: number, signal: AbortSignal) {
+export async function getQueue(token: string, queue: EngineerQueue | "intake", page: number, signal: AbortSignal) {
     const response = await sendAuthorizedRequest(`/api/orders/${queue}?page=${page}`, token, {method: "GET", signal});
     return await response.json() as Order[];
 }

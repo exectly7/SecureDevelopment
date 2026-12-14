@@ -13,7 +13,7 @@ export default function OrderActions({order, onChange, onConflict}: OrderActions
     const {id, status, proposal, proposalVersion} = order;
 
     async function handleCancel() {
-        if (!window.confirm(`Отменить заказ №${id}?`)) return;
+        if (!window.confirm(`Отменить заказ #${id}?`)) return;
 
         const updated = await submit(token => cancelOrder(token, id));
         if (updated) onChange(updated);
@@ -23,7 +23,7 @@ export default function OrderActions({order, onChange, onConflict}: OrderActions
         if (proposalVersion === null) return;
 
         const question = decision === "ACCEPT" ? "Согласиться на ремонт" : "Отказаться от ремонта";
-        if (!window.confirm(`${question} по заказу №${id}?`)) return;
+        if (!window.confirm(`${question} по заказу #${id}?`)) return;
 
         const updated = await submit(token => decideRepair(token, id, decision, proposalVersion));
         if (updated) onChange(updated);

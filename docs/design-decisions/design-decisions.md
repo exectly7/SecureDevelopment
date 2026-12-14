@@ -9,18 +9,19 @@
 | [D-05](D-05.md) | T-09 | Безопасные уведомления и независимость от SMTP |
 | [D-06](D-06.md) | T-01 | Регистрация, подтверждение почты и вход по паролю |
 | [D-07](D-07.md) | T-02, T-05, T-07 | Серверная авторизация служебных операций |
+| [D-08](D-08.md) | T-10 | Доступ к фотографиям по правам на заявку |
 
 ## Приоритетный набор
 
 В приоритетный набор входят `T-01`, `T-04`, `T-07` и `T-08`. Они покрывают четыре ключевых свойства основных сценариев продукта: подтверждение владения аккаунтом, доступ клиента только к собственной заявке, разделение служебных полномочий и согласие на актуальные условия ремонта. Набор ограничен этими угрозами, чтобы для каждой из них можно было полностью проследить связь от сценария угрозы до проверки выбранного механизма.
 
-Остальные угрозы остаются в модели и связаны с требованиями и решениями, но не входят в выбранный для подробного разбора набор. `T-06` имеет средний приоритет и покрыта D-03, поскольку нарушение атомарности создаёт неверную принадлежность заявки.
+Остальные угрозы остаются в модели и связаны с требованиями и решениями, но не входят в выбранный для подробного разбора набор. `T-06` имеет средний приоритет и покрыта D-03, поскольку нарушение атомарности создает неверную принадлежность заявки.
 
 ## Цепочки приоритетного набора
 
-| Угроза | Требования безопасности | Проектное решение | Будущая проверка |
+| Угроза | Требования безопасности | Проектное решение | [Результаты проверок](../ek3/evidence-index.md) |
 |---|---|---|---|
-| [T-01](../threat-model/threats/T-01.md) | [SR-AUTH-01](../security-requirements/auth/SR-AUTH-01.md), [SR-AUTH-03](../security-requirements/auth/SR-AUTH-03.md) | [D-06](D-06.md) | [Проверка подтверждения почты](D-06.md) |
-| [T-04](../threat-model/threats/T-04.md) | [SR-AUTH-04](../security-requirements/auth/SR-AUTH-04.md), [SR-CLIENT-08](../security-requirements/client/SR-CLIENT-08.md), [SR-REPAIR-05](../security-requirements/repair/SR-REPAIR-05.md) | [D-02](D-02.md) | [Проверка доступа к чужой заявке](D-02.md) |
-| [T-07](../threat-model/threats/T-07.md) | [SR-AUTH-05](../security-requirements/auth/SR-AUTH-05.md), [SR-REPAIR-02](../security-requirements/repair/SR-REPAIR-02.md), [SR-REPAIR-03](../security-requirements/repair/SR-REPAIR-03.md), [SR-REPAIR-04](../security-requirements/repair/SR-REPAIR-04.md) | [D-07](D-07.md) | [Проверка матрицы полномочий](D-07.md) |
-| [T-08](../threat-model/threats/T-08.md) | [SR-CLIENT-09](../security-requirements/client/SR-CLIENT-09.md), [SR-REPAIR-07](../security-requirements/repair/SR-REPAIR-07.md), [SR-REPAIR-09](../security-requirements/repair/SR-REPAIR-09.md) | [D-04](D-04.md) | [Проверка версии условий и конкурентных запросов](D-04.md) |
+| [T-01](../threat-model/threats/T-01.md) | [SR-AUTH-01](../security-requirements/auth/SR-AUTH-01.md), [SR-AUTH-03](../security-requirements/auth/SR-AUTH-03.md) | [D-06](D-06.md) | [Проверка подтверждения почты](../ek3/evidence-index.md#t-01-подтверждение-почты) |
+| [T-04](../threat-model/threats/T-04.md) | [SR-AUTH-04](../security-requirements/auth/SR-AUTH-04.md), [SR-CLIENT-08](../security-requirements/client/SR-CLIENT-08.md), [SR-REPAIR-05](../security-requirements/repair/SR-REPAIR-05.md) | [D-02](D-02.md) | [Проверка доступа к чужой заявке](../ek3/evidence-index.md#t-04-чужая-заявка) |
+| [T-07](../threat-model/threats/T-07.md) | [SR-AUTH-05](../security-requirements/auth/SR-AUTH-05.md), [SR-REPAIR-02](../security-requirements/repair/SR-REPAIR-02.md), [SR-REPAIR-03](../security-requirements/repair/SR-REPAIR-03.md), [SR-REPAIR-04](../security-requirements/repair/SR-REPAIR-04.md) | [D-07](D-07.md) | [Проверка матрицы полномочий](../ek3/evidence-index.md#t-07-изменение-диагностики) |
+| [T-08](../threat-model/threats/T-08.md) | [SR-CLIENT-09](../security-requirements/client/SR-CLIENT-09.md), [SR-REPAIR-07](../security-requirements/repair/SR-REPAIR-07.md), [SR-REPAIR-09](../security-requirements/repair/SR-REPAIR-09.md) | [D-04](D-04.md) | [Проверка версии условий и конкурентных запросов](../ek3/evidence-index.md#t-08-согласие-на-ремонт) |

@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static com.example.dedus.order.model.RepairStatus.DIAGNOSING;
 import static com.example.dedus.order.model.RepairStatus.WAITING_FOR_CLIENT;
@@ -76,7 +77,7 @@ public class RepairOrderService {
         var pageable = PageRequest.of(page, PAGE_SIZE, Sort.by("id"));
         var clients = email == null
                 ? users.findByEmailVerifiedTrueAndRolesContaining(CLIENT, pageable)
-                : users.findByEmailAndEmailVerifiedTrueAndRolesContaining(email, CLIENT, pageable);
+                : users.findByEmailIgnoreCaseAndEmailVerifiedTrueAndRolesContaining(email, CLIENT, pageable);
         return clients.stream().map(RepairClientResponse::from).toList();
     }
 
@@ -108,15 +109,23 @@ public class RepairOrderService {
     }
 
     public List<RepairOrderResponse> listDiagnostics(long actorId, int page) {
-        return listEngineerOrders(actorId, DIAGNOSING, page);
+        return listQueue(actorId, ENGINEER, DIAGNOSING, page);
     }
 
     public List<RepairOrderResponse> listRepairs(long actorId, int page) {
-        return listEngineerOrders(actorId, RepairStatus.REPAIRING, page);
+        return listQueue(actorId, ENGINEER, RepairStatus.REPAIRING, page);
     }
 
-    private List<RepairOrderResponse> listEngineerOrders(long actorId, RepairStatus status, int page) {
-        requireRole(actorId, ENGINEER);
+    public List<RepairOrderResponse> listWaiting(long actorId, int page) {
+        return listQueue(actorId, ENGINEER, WAITING_FOR_CLIENT, page);
+    }
+
+    public List<RepairOrderResponse> listIntake(long actorId, int page) {
+        return listQueue(actorId, ADMIN, DIAGNOSING, page);
+    }
+
+    private List<RepairOrderResponse> listQueue(long actorId, UserRole role, RepairStatus status, int page) {
+        requireRole(actorId, role);
         var pageable = PageRequest.of(page, PAGE_SIZE, Sort.by("createdAt", "id"));
         return orders.findByRepairStatus(status, pageable).stream()
                 .map(RepairOrderResponse::from)
@@ -124,6 +133,32 @@ public class RepairOrderService {
     }
 
     public RepairOrderDetails getOrder(long actorId, int orderId) {
+        return RepairOrderDetails.from(visibleOrder(actorId, orderId));
+    }
+
+    public List<UUID> photos(long actorId, int orderId) {
+        return visibleOrder(actorId, orderId).getPhotos();
+    }
+
+    @Transactional
+    public void checkPhotoUpload(long actorId, int orderId) {
+        photoTarget(actorId, orderId);
+    }
+
+    @Transactional
+    public void attachPhoto(long actorId, int orderId, UUID id) {
+        photoTarget(actorId, orderId).addPhoto(id);
+    }
+
+    private RepairOrder photoTarget(long actorId, int orderId) {
+        var order = lockIntakeOrder(actorId, orderId);
+        if (order.getPhotos().size() >= 6) {
+            throw newOrderException(HttpStatus.CONFLICT, "PHOTO_LIMIT", "Можно добавить до шести фотографий");
+        }
+        return order;
+    }
+
+    private RepairOrder visibleOrder(long actorId, int orderId) {
         Set<UserRole> roles = loadRoles(actorId);
         Optional<RepairOrder> visibleOrder;
         if (roles.contains(ENGINEER)) {
@@ -137,7 +172,7 @@ public class RepairOrderService {
         } else {
             throw accessDenied();
         }
-        return RepairOrderDetails.from(visibleOrder.orElseThrow(this::orderNotFound));
+        return visibleOrder.orElseThrow(this::orderNotFound);
     }
 
     @Transactional

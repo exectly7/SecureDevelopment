@@ -1,4 +1,5 @@
 import {type SubmitEvent, useEffect, useState} from "react";
+import AuthFormField from "../AuthFormField.tsx";
 import CodeInput from "./CodeInput.tsx";
 import "../AuthForm.css";
 import useVerifyEmail from "../../../../hooks/auth/useVerifyEmail.ts";
@@ -6,7 +7,8 @@ import AuthErrorLabel from "../AuthErrorLabel.tsx";
 import {useNavigate} from "react-router";
 import useResendCode from "../../../../hooks/auth/useResendCode.ts";
 
-export default function CodeForm({email}: { email: string }) {
+export default function CodeForm({email, initialPassword}: {email: string, initialPassword?: string}) {
+    const [password, setPassword] = useState(initialPassword ?? "");
     const [digits, setDigits] = useState<string[]>(["", "", "", "", "", ""]);
     const [seconds, setSeconds] = useState(0);
     const {submit: submitVerify, state: verifyState} = useVerifyEmail();
@@ -18,7 +20,7 @@ export default function CodeForm({email}: { email: string }) {
         event.preventDefault();
         if (pending || digits.includes("")) return;
 
-        if (await submitVerify({email, code: digits.join("")})) {
+        if (await submitVerify({email, password, code: digits.join("")})) {
             navigate("/login", {replace: true});
         }
     }
@@ -42,9 +44,10 @@ export default function CodeForm({email}: { email: string }) {
         <form className="auth-form" onSubmit={handleSendCode}>
             <p className="auth-form__label">Проверьте почту {email}</p>
             <CodeInput digits={digits} setDigits={setDigits}/>
+            {!initialPassword && <AuthFormField value={password} setValue={setPassword} label="Пароль" type="password"/>}
             <AuthErrorLabel state={verifyState}/>
             <AuthErrorLabel state={resendState}/>
-            <button className="auth-form__submit-button" disabled={pending || digits.includes("")}>
+            <button className="auth-form__submit-button" disabled={pending || password.length < 8 || digits.includes("")}>
                 Подтвердить почту
             </button>
             <button type="button" className="auth-form__side-button" disabled={pending || seconds > 0}

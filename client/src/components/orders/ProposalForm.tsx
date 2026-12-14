@@ -87,7 +87,7 @@ function ProposalEditor({order, catalogs, onPublished, onConflict}: ProposalForm
                 <label htmlFor="price">Итоговая стоимость, ₽</label>
                 <input type="number" id="price" min={minimum} placeholder={String(minimum)}
                        value={price} onChange={event => setPrice(event.target.value)}/>
-                <p>Сумма работ и комплектующих — {minimum} ₽</p>
+                <p>Сумма работ и комплектующих {minimum} ₽</p>
                 {!validPrice && <p role="alert">Проверьте итоговую стоимость и количество позиций.</p>}
                 {error && <p role="alert">{error}</p>}
                 <button className="intake-primary" disabled={!canSubmit}>

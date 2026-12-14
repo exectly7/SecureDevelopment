@@ -44,6 +44,11 @@ export default function useLogin() {
                 return "verify";
             }
 
+            if (error instanceof HttpError && error.status === 429) {
+                setState({status: "error", message: "Слишком много попыток. Попробуйте позже."});
+                return;
+            }
+
             const message = error instanceof HttpError && [400, 401].includes(error.status)
                 ? "Проверьте почту и пароль"
                 : "Не удалось войти в аккаунт";

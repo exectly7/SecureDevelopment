@@ -1,0 +1,39 @@
+rules:
+  - id: csrf-disabled
+    languages: [java]
+    severity: WARNING
+    message: Check CSRF protection for cookie endpoints.
+    pattern: $HTTP.csrf($X -> $X.disable())
+  - id: weak-digest
+    languages: [java]
+    severity: ERROR
+    message: Weak digest algorithm.
+    pattern-either:
+      - pattern: MessageDigest.getInstance("MD5")
+      - pattern: MessageDigest.getInstance("SHA-1")
+  - id: dynamic-query
+    languages: [java]
+    severity: WARNING
+    message: Review query concatenation.
+    pattern-either:
+      - pattern: $DB.createQuery($A + $B, ...)
+      - pattern: $DB.createNativeQuery($A + $B, ...)
+      - pattern: $DB.executeQuery($A + $B)
+  - id: token-storage
+    languages: [typescript]
+    severity: WARNING
+    message: Review token storage in browser.
+    patterns:
+      - pattern-either:
+          - pattern: localStorage.setItem($K, $V)
+          - pattern: sessionStorage.setItem($K, $V)
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i).*token.*
+  - id: raw-html
+    languages: [typescript]
+    severity: WARNING
+    message: Check HTML sanitization.
+    pattern-either:
+      - pattern: $EL.innerHTML = $HTML
+      - pattern-regex: dangerouslySetInnerHTML\s*=

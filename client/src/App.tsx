@@ -23,6 +23,7 @@ function App() {
                     <Route path="roles" element={<UserRolesPage/>}/>
                     <Route path="profile" element={<ProfilePage/>}/>
                     <Route path="engineer/diagnostics/:orderId?" element={<EngineerOrdersPage queue="diagnostics"/>}/>
+                    <Route path="engineer/waiting/:orderId?" element={<EngineerOrdersPage queue="waiting"/>}/>
                     <Route path="engineer/repairs/:orderId?" element={<EngineerOrdersPage queue="repairs"/>}/>
                     <Route path="admin/orders/:orderId?" element={<AdminOrdersPage/>}/>
                     <Route path="orders" element={<MyOrdersPage/>}/>
