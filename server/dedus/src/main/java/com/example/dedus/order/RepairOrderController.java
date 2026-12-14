@@ -107,6 +107,12 @@ public class RepairOrderController {
         return service.decide(actorId(jwt), orderId, request.decision(), request.proposalVersion());
     }
 
+    @PostMapping("/{orderId}/cancel")
+    public RepairOrderDetails cancel(@AuthenticationPrincipal Jwt jwt,
+                                     @PathVariable @Positive int orderId) {
+        return service.cancel(actorId(jwt), orderId);
+    }
+
     @PostMapping("/{orderId}/complete")
     public RepairOrderDetails completeRepair(@AuthenticationPrincipal Jwt jwt,
                                              @PathVariable @Positive int orderId) {

@@ -127,6 +127,10 @@ public class RepairOrder {
                 ? RepairStatus.REPAIRING : RepairStatus.CANCELLED;
     }
 
+    public void cancel() {
+        this.repairStatus = RepairStatus.CANCELLED;
+    }
+
     public void completeRepair() {
         this.repairStatus = RepairStatus.READY;
     }
