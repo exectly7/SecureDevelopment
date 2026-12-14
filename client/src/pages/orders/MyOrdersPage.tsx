@@ -1,16 +1,13 @@
-import useMyOrders from "../../hooks/orders/useMyOrders.ts";
 import {useSearchParams} from "react-router";
+import useMyOrders from "../../hooks/orders/useMyOrders.ts";
+import {getOrdersPage} from "../../model/order.ts";
 import PageSelector from "../../components/orders/PageSelector.tsx";
 import OrdersList from "../../components/orders/OrdersList.tsx";
+import "./MyOrdersPage.css";
 
 export default function MyOrdersPage() {
     const [searchParams] = useSearchParams();
-    let page = Number(searchParams.get('page'));
-
-    if (!page || page < 0 || Number.isSafeInteger(page)) {
-        page = 0; // TODO: check, not sure
-    }
-
+    const page = getOrdersPage(searchParams);
     const state = useMyOrders(page);
 
     return (
@@ -18,15 +15,14 @@ export default function MyOrdersPage() {
             <h1 className="my-orders-page__caption">Мои заказы</h1>
             {state.status === "loading" && <p className="my-orders-page__loading-label">Загрузка...</p>}
             {state.status === "error" && <p className="my-orders-page__error-label">{state.message}</p>}
-
-            {state.status === "success" &&
-                (
-                    <>
-                        <OrdersList orders={state.orders}/>
-                        <PageSelector page={page}/>
-                    </>
-                )
-            }
+            {state.status === "success" && (
+                <>
+                    {state.data.length === 0
+                        ? <p>{page === 0 ? "У вас пока нет заказов" : "На этой странице нет заказов"}</p>
+                        : <OrdersList orders={state.data} page={page}/>}
+                    <PageSelector page={page} count={state.data.length}/>
+                </>
+            )}
         </div>
     )
 }

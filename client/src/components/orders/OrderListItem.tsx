@@ -1,14 +1,17 @@
-import type {Order} from "../../model/order.ts";
+import {Link} from "react-router";
+import {type Order, repairStatusLabels} from "../../model/order.ts";
 
 type OrderListItemProps = {
     order: Order;
+    page: number;
 }
 
-export default function OrderListItem({order}: OrderListItemProps) {
+export default function OrderListItem({order, page}: OrderListItemProps) {
     return (
-        <div className="order-list__item-wrapper">
-            <h2 className="order-list__item-model-label">{order.model}</h2>
+        <Link className="order-list__item-wrapper" to={`/orders/${order.id}?page=${page}`}>
+            <h2 className="order-list__item-model-label">№{order.id} · {order.model}</h2>
+            <p>{repairStatusLabels[order.status]}</p>
             <p className="order-list__item-description-label">{order.description}</p>
-        </div>
+        </Link>
     )
 }

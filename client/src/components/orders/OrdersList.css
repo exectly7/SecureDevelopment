@@ -1,7 +1,14 @@
 .order-list__item-wrapper {
     display: flex;
     flex-flow: column nowrap;
-    gap: 0;
+    gap: 0.5rem;
+    padding: 1rem;
+    color: var(--color-on-secondary);
+    background: var(--color-secondary);
+}
+
+.order-list__item-wrapper:hover {
+    background: var(--color-secondary-hover);
 }
 
 .order-list__item-model-label {
@@ -16,11 +23,6 @@
     display: flex;
     flex-flow: column nowrap;
 
-    align-items: stretch;
-}
-
-.orders-list__wrapper {
-    display: flex;
-    padding: 1rem;
+    gap: 1rem;
 }
 
