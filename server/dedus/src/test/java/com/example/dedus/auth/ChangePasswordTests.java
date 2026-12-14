@@ -14,7 +14,7 @@ import static org.mockito.Mockito.*;
 class ChangePasswordTests {
     private final UserRepository users = mock(UserRepository.class);
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
-    private final AuthService service = new AuthService(users, encoder, null, null, null);
+    private final AuthService service = new AuthService(users, encoder, null, null, null, mock(RefreshTokenRepository.class));
     private final User user = new User("client@example.com", encoder.encode("old-password"));
 
     @Test
