@@ -1,5 +1,7 @@
 .profile-info {
-
+    display: flex;
+    gap: 0.5rem;
+    white-space: nowrap;
 }
 
 .profile-info__button {

@@ -10,6 +10,7 @@
     align-items: center;
 
     position: fixed;
+    top: 0;
     width: 100%;
     box-sizing: border-box
 }
@@ -46,4 +47,18 @@
 .header__logo {
     font-size: var(--text-lg);
     font-weight: 800;
+}
+
+@media (max-width: 56rem) {
+    .header {
+        position: static;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem;
+    }
+
+    .header__navigation-block {
+        margin-left: 0;
+    }
 }

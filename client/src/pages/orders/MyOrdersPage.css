@@ -1,0 +1,44 @@
+.my-orders-page__wrapper,
+.order-details-page__wrapper {
+    display: flex;
+    flex-flow: column nowrap;
+    gap: 1rem;
+    max-width: 48rem;
+    margin: 2rem auto;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 56.01rem) {
+    .my-orders-page__wrapper,
+    .order-details-page__wrapper {
+        margin-top: 7rem;
+    }
+}
+
+.my-orders-page__caption,
+.order-details-page__wrapper h1 {
+    font-size: var(--text-xl);
+    font-weight: 700;
+}
+
+.my-orders-page__loading-label {
+    color: var(--color-text-muted);
+    font-size: var(--text-lg);
+}
+
+.my-orders-page__error-label,
+.order-details-page__error-label {
+    color: var(--color-error);
+}
+
+.page-selector {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+}
+
+.page-selector a,
+.order-details-page__wrapper a {
+    color: var(--color-text);
+    text-decoration: underline;
+}

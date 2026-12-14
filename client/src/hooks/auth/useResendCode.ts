@@ -1,7 +1,7 @@
 import {useState} from "react";
-import HttpError from "../../scripts/api/httpError.ts";
+import HttpError from "../../scripts/fetch/httpError.ts";
 import type {FetchState} from "./fetchState.ts";
-import {resendCode, type ResendCodeData} from "../../scripts/auth/sendCode.ts";
+import {resendCode, type ResendCodeData} from "../../scripts/auth/resendCode.ts";
 
 
 

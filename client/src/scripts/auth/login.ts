@@ -1,4 +1,4 @@
-import {sendUnauthorizedRequest} from "../api/request.ts";
+import {sendUnauthorizedRequest} from "../fetch/unauthorizedRequest.ts";
 import type {RegisterData} from "./register.ts";
 
 type LoginResponse = {
@@ -13,7 +13,7 @@ export type LoginData = {
 }
 
 export async function login(data: RegisterData) {
-    const response = await sendUnauthorizedRequest("/api/auth/login", data);
+    const response = await sendUnauthorizedRequest("/api/auth/login", {body: JSON.stringify(data)});
 
     return await response.json() as LoginResponse;
 }

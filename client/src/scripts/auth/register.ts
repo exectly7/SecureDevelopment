@@ -1,10 +1,10 @@
-import {sendUnauthorizedRequest} from "../api/request.ts";
+import {sendUnauthorizedRequest} from "../fetch/unauthorizedRequest.ts";
 
-type RegisterResponse = {
-    token: string;
-    tokenType: string;
-    expiresIn: number;
-}
+// type RegisterResponse = {
+//     token: string;
+//     tokenType: string;
+//     expiresIn: number;
+// }
 
 export type RegisterData = {
     email: string
@@ -12,8 +12,8 @@ export type RegisterData = {
 }
 
 export async function register(data: RegisterData) {
-    const response = await sendUnauthorizedRequest("/api/auth/register", data);
+     await sendUnauthorizedRequest("/api/auth/register", {body: JSON.stringify(data)});
 
-    return await response.json() as RegisterResponse;
+    // return await response.json() as RegisterResponse;
 }
 

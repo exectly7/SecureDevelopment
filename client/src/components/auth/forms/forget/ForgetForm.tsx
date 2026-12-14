@@ -10,7 +10,7 @@ export default function ForgetForm() {
             <AuthFormField value={email} setValue={setEmail} label="Электронная почта" type="email"></AuthFormField>
             {/*<AuthErrorLabel state={state}/>*/}
 
-            <button className="auth-form__submit-button">Зарегистрироваться</button>
+            <button className="auth-form__submit-button">Восстановить пароль</button>
         </form>
     )
 }

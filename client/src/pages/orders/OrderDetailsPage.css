@@ -1,0 +1,12 @@
+.order-details-page__wrapper h2 {
+    margin-top: 1rem;
+    font-size: var(--text-lg);
+}
+
+.order-details-page__wrapper time {
+    color: var(--color-text-muted);
+}
+
+.order-details-page__wrapper p {
+    white-space: pre-wrap;
+}

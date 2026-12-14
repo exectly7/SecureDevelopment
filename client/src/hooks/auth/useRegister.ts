@@ -1,6 +1,6 @@
 import {register, type RegisterData} from "../../scripts/auth/register.ts";
 import {useState} from "react";
-import HttpError from "../../scripts/api/httpError.ts";
+import HttpError from "../../scripts/fetch/httpError.ts";
 import type {FetchState} from "./fetchState.ts";
 
 

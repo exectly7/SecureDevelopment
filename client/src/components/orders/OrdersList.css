@@ -1,0 +1,28 @@
+.order-list__item-wrapper {
+    display: flex;
+    flex-flow: column nowrap;
+    gap: 0.5rem;
+    padding: 1rem;
+    color: var(--color-on-secondary);
+    background: var(--color-secondary);
+}
+
+.order-list__item-wrapper:hover {
+    background: var(--color-secondary-hover);
+}
+
+.order-list__item-model-label {
+    font-size: var(--text-lg);
+}
+
+.order-list__item-description-label {
+    font-size: var(--text-md);
+}
+
+.orders-list {
+    display: flex;
+    flex-flow: column nowrap;
+
+    gap: 1rem;
+}
+
