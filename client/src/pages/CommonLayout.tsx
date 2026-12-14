@@ -17,6 +17,10 @@ export default function CommonLayout() {
         links.push({label: "Ремонт", url: "/engineer/diagnostics"});
     }
 
+    if (session?.user.roles.includes("SUPERUSER")) {
+        links.push({label: "Роли", url: "/roles"});
+    }
+
     return (
         <>
             <div className="common-layout">

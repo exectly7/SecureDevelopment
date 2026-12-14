@@ -14,6 +14,7 @@ export default function ProfilePage() {
         <div className="profile-page">
             <h1>Профиль</h1>
             <p>{user.email}</p>
+            <p>Номер аккаунта — {user.id}</p>
             <p>{user.roles.map(role => roleLabels[role]).join(", ")}</p>
             <h2>Смена пароля</h2>
             <ChangePasswordForm/>

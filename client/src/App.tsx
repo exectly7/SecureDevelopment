@@ -11,6 +11,7 @@ import MyOrdersPage from "./pages/orders/MyOrdersPage.tsx";
 import OrderDetailsPage from "./pages/orders/OrderDetailsPage.tsx";
 import EngineerOrdersPage from "./pages/orders/EngineerOrdersPage.tsx";
 import AdminOrdersPage from "./pages/orders/AdminOrdersPage.tsx";
+import UserRolesPage from "./pages/UserRolesPage.tsx";
 import ProfilePage from "./pages/ProfilePage.tsx";
 
 function App() {
@@ -19,6 +20,7 @@ function App() {
             <Routes>
                 <Route element={<CommonLayout/>}>
                     <Route index element={<HomePage/>}/>
+                    <Route path="roles" element={<UserRolesPage/>}/>
                     <Route path="profile" element={<ProfilePage/>}/>
                     <Route path="engineer/diagnostics/:orderId?" element={<EngineerOrdersPage queue="diagnostics"/>}/>
                     <Route path="engineer/repairs/:orderId?" element={<EngineerOrdersPage queue="repairs"/>}/>
