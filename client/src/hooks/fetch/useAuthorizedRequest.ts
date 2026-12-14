@@ -1,25 +1,21 @@
-import {useCallback, useContext} from "react";
-import {AuthContext, type AuthState} from "../../components/auth/AuthProvider.tsx";
+import {useCallback} from "react";
+import useAuth from "../auth/useAuth.ts";
 import HttpError from "../../scripts/fetch/httpError.ts";
-import {sendAuthorizedRequest} from "../../scripts/fetch/authorizedRequest.ts";
 
 export default function useAuthorizedRequest() {
-    const auth = useContext(AuthContext);
-    const token = parseAuth(auth);
+    const {getSession, refresh} = useAuth();
 
-    return useCallback(async (url: string, init: RequestInit) => {
-        if (!token) {
-            return Promise.reject(new HttpError("Войдите в аккаунт", 401));
+    return useCallback(async <T>(request: (token: string) => Promise<T>) => {
+        const session = getSession();
+        if (!session) throw new HttpError("Войдите в аккаунт", 401);
+
+        try {
+            return await request(session.token);
+        } catch (error) {
+            if (!(error instanceof HttpError) || error.status !== 401) throw error;
+
+            const next = await refresh(session);
+            return request(next.token);
         }
-
-        return sendAuthorizedRequest(url, token, init);
-    }, [token]);
-}
-
-function parseAuth(auth: AuthState | null) {
-    if (auth === null) {
-        throw new Error("useLogin must be used inside AuthProvider");
-    }
-
-    return auth.token;
+    }, [getSession, refresh]);
 }

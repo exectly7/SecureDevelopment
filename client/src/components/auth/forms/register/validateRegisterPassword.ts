@@ -8,8 +8,8 @@ export function getPasswordChecks(password: string, passwordRepeat: string): Pas
     return [
         {
             id: 'length',
-            label: 'Пароль от 8 символов',
-            passed: password.length >= 8 && password.length <= 72,
+            label: 'Пароль от 8 символов, до 72 байт',
+            passed: password.length >= 8 && new TextEncoder().encode(password).length <= 72,
         },
         {
             id: 'not-blank',

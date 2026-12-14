@@ -1,5 +1,6 @@
-import {useCallback, useContext, useEffect, useState} from "react";
-import {AuthContext} from "../../components/auth/AuthProvider.tsx";
+import {useCallback, useEffect, useState} from "react";
+import useAuth from "../auth/useAuth.ts";
+import useAuthorizedRequest from "../fetch/useAuthorizedRequest.ts";
 import HttpError, {getRequestErrorMessage} from "../../scripts/fetch/httpError.ts";
 
 type OrderRequest<T> = (token: string, value: number, signal: AbortSignal) => Promise<T>;
@@ -12,10 +13,11 @@ type Result<T> = {
 );
 
 export default function useOrderRequest<T>(request: OrderRequest<T>, value: number | null, fallback: string) {
-    const token = useContext(AuthContext)?.token;
+    const userId = useAuth().session?.user.id;
+    const authorizedRequest = useAuthorizedRequest();
     const load = useCallback((signal: AbortSignal) => {
-        if (token && value !== null) return request(token, value, signal);
-    }, [request, token, value]);
+        if (userId && value !== null) return authorizedRequest(token => request(token, value, signal));
+    }, [request, userId, value, authorizedRequest]);
     const [result, setResult] = useState<Result<T> | null>(null);
 
     if (result && result.load !== load) setResult(null);
@@ -43,7 +45,7 @@ export default function useOrderRequest<T>(request: OrderRequest<T>, value: numb
         return () => controller.abort();
     }, [load, fallback]);
 
-    if (!token) return {status: "error", message: "Войдите в аккаунт"} as const;
+    if (!userId) return {status: "error", message: "Войдите в аккаунт"} as const;
     if (value === null) return {status: "error", message: "Заказ не найден"} as const;
     if (result?.load !== load) return {status: "loading"} as const;
 

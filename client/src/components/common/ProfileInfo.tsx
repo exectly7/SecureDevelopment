@@ -1,17 +1,18 @@
 import "./ProfileInfo.css"
 import {Link} from "react-router";
-import {useContext} from "react";
-import {AuthContext} from "../auth/AuthProvider.tsx";
+import useAuth from "../../hooks/auth/useAuth.ts";
 
 export default function ProfileInfo() {
-    const auth = useContext(AuthContext);
+    const {session, logout} = useAuth();
 
     return (
         <div className="profile-info">
-            {auth?.token ? (
+            {session ? (
                 <>
-                    <Link to="/orders" className="profile-info__button">Мои заказы</Link>
-                    <button type="button" onClick={auth.logout}>Выйти</button>
+                    {session.user.roles.includes("CLIENT") &&
+                        <Link to="/orders" className="profile-info__button">Мои заказы</Link>}
+                    <Link to="/profile" className="profile-info__button">Профиль</Link>
+                    <button type="button" onClick={logout}>Выйти</button>
                 </>
             ) : (
                 <Link to="/login" className="profile-info__button">Войти</Link>

@@ -22,7 +22,7 @@ export default function useResendCode() {
             if (err instanceof HttpError) {
                 switch (err.status) {
                     case 400:
-                        errorMessage = "Проверьте код";
+                        errorMessage = "Проверьте адрес почты";
                         break;
                     default:
                         break;

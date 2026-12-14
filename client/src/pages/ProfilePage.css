@@ -1,0 +1,15 @@
+.profile-page {
+    max-width: 26rem;
+    margin: 7rem auto 2rem;
+    overflow-wrap: anywhere;
+}
+
+.profile-page h1 {
+    font-size: var(--text-xl);
+    font-weight: 700;
+}
+
+.profile-page h2 {
+    margin: 1.5rem 0 1rem;
+    font-size: var(--text-lg);
+}
