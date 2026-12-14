@@ -1,5 +1,8 @@
 export type UserRole = "CLIENT" | "ADMIN" | "ENGINEER" | "SUPERUSER";
 
+export const staffRoles = ["ADMIN", "ENGINEER"] as const;
+export type StaffRole = typeof staffRoles[number];
+
 export interface CurrentUser {
     id: number;
     email: string;

@@ -1,10 +1,10 @@
 import {Link, useParams, useSearchParams} from "react-router";
-import {type OrderDetails, getOrdersPage, parseOrderId, repairStatusLabels} from "../../model/order.ts";
+import {getOrdersPage, parseOrderId} from "../../model/order.ts";
 import {getOrder} from "../../scripts/orders/getOrder.ts";
 import useOrderRequest from "../../hooks/orders/useOrderRequest.ts";
 import useAuth from "../../hooks/auth/useAuth.ts";
 import OrderActions from "../../components/orders/OrderActions.tsx";
-import ProposalDetails from "../../components/orders/ProposalDetails.tsx";
+import OrderSummary from "../../components/orders/OrderSummary.tsx";
 import "./MyOrdersPage.css";
 import "./OrderDetailsPage.css";
 
@@ -29,20 +29,5 @@ export default function OrderDetailsPage() {
                 </>
             )}
         </div>
-    )
-}
-
-function OrderSummary({order}: {order: OrderDetails}) {
-    return (
-        <>
-            <h1>Заказ №{order.id} · {order.model}</h1>
-            <time dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleString("ru-RU")}</time>
-            <p>{repairStatusLabels[order.status]}</p>
-            <h2>Описание проблемы</h2>
-            <p>{order.description}</p>
-            {order.proposal && <ProposalDetails proposal={order.proposal}/>}
-            {order.decision === "ACCEPT" && <p>Ремонт согласован</p>}
-            {order.decision === "DECLINE" && <p>Вы отказались от ремонта</p>}
-        </>
     )
 }

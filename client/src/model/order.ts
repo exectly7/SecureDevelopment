@@ -30,6 +30,9 @@ export interface ProposalItem {
     price: number;
 }
 
+export type CatalogItem = Omit<ProposalItem, "quantity">;
+export type EngineerQueue = "diagnostics" | "repairs";
+
 export interface RepairProposal {
     diagnosis: string | null;
     estimatedDays: number | null;

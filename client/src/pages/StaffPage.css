@@ -1,28 +1,28 @@
-.admin-orders {
+.staff-page {
     max-width: 38rem;
     margin: 7rem auto 2rem;
     gap: 1rem;
     overflow-wrap: anywhere;
 }
 
-.admin-orders,
+.staff-page,
 .intake-form,
 .client-picker {
     display: flex;
     flex-direction: column;
 }
 
-.admin-orders h1 {
+.staff-page h1 {
     font-size: var(--text-xl);
     font-weight: 700;
 }
 
-.admin-orders h2 {
+.staff-page h2 {
     margin-top: 1rem;
     font-size: var(--text-lg);
 }
 
-.admin-orders a {
+.staff-page a:not(.order-list__item-wrapper) {
     color: var(--color-text);
     text-decoration: underline;
 }
@@ -45,38 +45,38 @@
     min-width: 0;
 }
 
-.admin-orders input,
-.admin-orders textarea {
+.staff-page input,
+.staff-page textarea {
     font: inherit;
     border: 1px solid var(--color-text-muted);
     padding: 0.5rem;
     resize: vertical;
 }
 
-.admin-orders button {
+.staff-page button {
     background: var(--color-secondary);
     padding: 0.5rem 1rem;
 }
 
-.admin-orders button:hover {
+.staff-page button:hover {
     background: var(--color-secondary-hover);
 }
 
-.admin-orders .intake-primary {
+.staff-page .intake-primary {
     margin-top: 0.5rem;
     background: var(--color-primary);
     color: var(--color-on-primary);
 }
 
-.admin-orders .intake-primary:hover {
+.staff-page .intake-primary:hover {
     background: var(--color-primary-hover);
 }
 
-.admin-orders button:disabled {
+.staff-page button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
 }
 
-.admin-orders [role="alert"] {
+.staff-page [role="alert"] {
     color: var(--color-error);
 }

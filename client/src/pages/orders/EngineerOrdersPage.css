@@ -1,0 +1,25 @@
+.engineer-orders {
+    max-width: 48rem;
+}
+
+.engineer-orders [aria-current="page"] {
+    font-weight: 700;
+}
+
+.engineer-orders nav {
+    gap: 1.5rem;
+}
+
+.proposal-items {
+    margin-bottom: 1rem;
+}
+
+.proposal-items select {
+    margin-top: 0.75rem;
+    padding: 0.5rem;
+    width: 100%;
+}
+
+.proposal-items .intake-row input {
+    flex: 0 0 5rem;
+}
