@@ -13,7 +13,7 @@
 | [T-07](threats/T-07.md) | High |
 | [T-08](threats/T-08.md) | High |
 | [T-09](threats/T-09.md) | High |
-| [T-10](threats/T-10.md) | Medium |
+| [T-10](threats/T-10.md) | High |
 
 ## Выбранный приоритетный набор
 

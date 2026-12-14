@@ -1,0 +1,25 @@
+2026-12-14T21:22:46Z
+2fbefd9bd225c6667735c0c82bcef57eeb3f5b90
+ M client/src/components/orders/ClientPicker.tsx
+ M client/src/components/orders/EditOrder.tsx
+ M client/src/components/orders/OrderActions.tsx
+ M client/src/components/orders/OrderListItem.tsx
+ M client/src/components/orders/OrderPhotos.tsx
+ M client/src/components/orders/OrderSummary.tsx
+ M client/src/components/orders/ProposalDetails.tsx
+ M client/src/components/orders/ProposalForm.tsx
+ M client/src/components/orders/ProposalItems.tsx
+ M client/src/model/order.ts
+ M client/src/pages/ProfilePage.tsx
+ M client/src/pages/StaffPage.css
+ M client/src/pages/UserRolesPage.tsx
+ M client/src/pages/orders/AdminOrdersPage.tsx
+ M client/src/pages/orders/EngineerOrdersPage.tsx
+ M compose.yaml
+ M server/dedus/src/test/java/com/example/dedus/auth/SessionApiTests.java
+ M server/dedus/src/test/java/com/example/dedus/order/RepairOrderApiTests.java
+?? infra/
+?? scripts/ek3/
+?? server/dedus/test-postgres.sh
+015e317e0cb5201ab8549e97aede08c82f2acab99564f2155acd1f1a5e98e15e  -
+sha256:4519c8481fad61c223fd1511347a78586ef994ed0db0060f2d206837ff8685f1 ["sha256:af272fa34b9eaf77b9456d49daa4d157829b4e27b91a79d1fe5602a1556635ad","sha256:493edad290f27863048d5d7c4e7adb76afe9426955e1aa826bd4d664fec13c3b","sha256:b96bf3eb36139572a7fb3fab5b44e83b1fcb1124bd50f1b0a0c7d1756ff44202","sha256:ac416ab554947be1d3c2832f074f21c5540e3befcaa294cdf9d0d695a51cae30","sha256:16e6fadff727ca5637f6d3a28a21e5acb47b20f2533071cdd7eebdbbde371a4b","sha256:7872b1851fe0bd162d2ad8103b29a756a329e8d7678221099ffc4d335ee5b2fa","sha256:135e7653887c3ad9a34275ecd03a2e639bc7d05da99ac97ce36c36aba3c82a79","sha256:48a3ca23295f530b63364377f31c4251a816d013a66d21037410381dc37f8fa1"]

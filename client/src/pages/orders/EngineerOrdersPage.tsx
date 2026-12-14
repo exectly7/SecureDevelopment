@@ -82,7 +82,7 @@ function EngineerOrder({id}: {id: number | null}) {
     const canEdit = !order.decision && (order.status === "DIAGNOSING" || order.status === "WAITING_FOR_CLIENT");
 
     async function handleComplete() {
-        if (!window.confirm(`Завершить ремонт по заказу №${order.id}?`)) return;
+        if (!window.confirm(`Завершить ремонт по заказу #${order.id}?`)) return;
 
         const updated = await submit(token => completeRepair(token, order.id));
         if (updated) update(updated);

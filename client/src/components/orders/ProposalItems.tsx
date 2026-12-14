@@ -26,7 +26,7 @@ export default function ProposalItems({title, catalog, items, setItems}: Proposa
             {items.map(item => (
                 <div className="intake-row" key={item.id}>
                     <p>
-                        {item.description} · {item.price} ₽
+                        {item.description} ({item.price} ₽)
                         {!catalog.some(entry => entry.id === item.id) &&
                             <span role="alert"> Удалите позицию, её больше нет в каталоге.</span>}
                     </p>
@@ -42,7 +42,7 @@ export default function ProposalItems({title, catalog, items, setItems}: Proposa
                 <select aria-label={title} value="" onChange={event => addItem(Number(event.target.value))}>
                     <option value="" disabled>Добавить позицию</option>
                     {available.map(item => (
-                        <option key={item.id} value={item.id}>{item.description} · {item.price} ₽</option>
+                        <option key={item.id} value={item.id}>{item.description} ({item.price} ₽)</option>
                     ))}
                 </select>
             )}

@@ -39,7 +39,7 @@ export default function ProposalDetails({proposal}: {proposal: RepairProposal}) 
             <ProposalTable title="Работы" items={proposal.repairWorks}/>
             <ProposalTable title="Комплектующие" items={proposal.components}/>
             <p className="proposal-total">Итого {currency.format(proposal.totalPrice)}</p>
-            {proposal.estimatedDays && <p>Срок ремонта — {days.format(proposal.estimatedDays)}</p>}
+            {proposal.estimatedDays && <p>Срок ремонта {days.format(proposal.estimatedDays)}</p>}
         </>
     )
 }

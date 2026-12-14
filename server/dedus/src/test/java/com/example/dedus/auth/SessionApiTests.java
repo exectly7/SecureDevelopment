@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -114,6 +115,40 @@ class SessionApiTests {
         assertEquals(400, post("verify-email", null, null, code).statusCode());
         assertEquals(204, post("register", null, null, body).statusCode());
         assertEquals(200, login().statusCode());
+    }
+
+    private String registerAndGetCode() throws Exception {
+        String body = """
+                {"email":"%s","password":"password1"}
+                """.formatted(email);
+        assertEquals(204, post("register", null, null, body).statusCode());
+        return sentCode();
+    }
+
+    private int confirm(String code) throws Exception {
+        return post("verify-email", null, null, """
+                {"email":"%s","password":"password1","code":"%s"}
+                """.formatted(email, code)).statusCode();
+    }
+
+    @Test
+    void expiredCodeCannotActivateAccount(@Autowired JdbcTemplate jdbc) throws Exception {
+        String code = registerAndGetCode();
+        assertEquals(1, jdbc.update("""
+                update email_verification_codes set expires_at = now() - interval '1 minute'
+                where user_id = (select id from users where email = ?)
+                """, email));
+        assertEquals(400, confirm(code));
+        assertEquals(403, login().statusCode());
+    }
+
+    @Test
+    void fiveWrongAttemptsLockEvenTheCorrectCode() throws Exception {
+        String code = registerAndGetCode();
+        String wrong = code.equals("000000") ? "000001" : "000000";
+        for (int i = 0; i < 5; i++) assertEquals(400, confirm(wrong));
+        assertEquals(400, confirm(code));
+        assertEquals(403, login().statusCode());
     }
 
     @Test

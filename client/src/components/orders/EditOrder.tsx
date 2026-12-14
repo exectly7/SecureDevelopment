@@ -31,7 +31,7 @@ export default function EditOrder({order, onConflict}: EditOrderProps) {
     }
 
     async function handleClient(client: RepairClient) {
-        if (!window.confirm(`Передать заказ №${saved.id} клиенту ${client.email}?`)) return;
+        if (!window.confirm(`Передать заказ #${saved.id} клиенту ${client.email}?`)) return;
 
         setMessage("");
         const updated = await submit(token => changeClient(token, saved.id, client.id));
@@ -44,9 +44,9 @@ export default function EditOrder({order, onConflict}: EditOrderProps) {
 
     return (
         <>
-            <h2>Заказ №{saved.id}</h2>
+            <h2>Заказ #{saved.id}</h2>
             <div className="intake-row">
-                <p>Клиент №{saved.clientId}</p>
+                <p>Клиент [{saved.clientId}]</p>
                 <button disabled={pending} onClick={toggleClientPicker}>
                     {selecting ? "Отменить выбор" : "Сменить владельца"}
                 </button>

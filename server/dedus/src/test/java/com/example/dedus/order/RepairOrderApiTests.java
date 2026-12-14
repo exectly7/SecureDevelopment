@@ -3,6 +3,7 @@ package com.example.dedus.order;
 import com.example.dedus.auth.JwtService;
 import com.example.dedus.device.DeviceRepository;
 import com.example.dedus.order.notification.OrderNotificationSender;
+import com.example.dedus.order.request.RepairInfoRequest;
 import com.example.dedus.order.repository.RepairOrderRepository;
 import com.example.dedus.user.User;
 import com.example.dedus.user.UserRepository;
@@ -17,6 +18,7 @@ import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.mockito.ArgumentCaptor;
 import com.example.dedus.order.photo.PhotoStorage;
 import java.awt.image.BufferedImage;
@@ -30,7 +32,13 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+
+import static com.example.dedus.order.model.RepairDecision.ACCEPT;
+import static org.awaitility.Awaitility.await;
 
 import static com.example.dedus.user.UserRole.ADMIN;
 import static com.example.dedus.user.UserRole.CLIENT;
@@ -67,6 +75,8 @@ class RepairOrderApiTests {
     private JwtService jwtService;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private TransactionTemplate transactions;
 
     private final HttpClient http = HttpClient.newHttpClient();
 
@@ -326,6 +336,107 @@ class RepairOrderApiTests {
         assertEquals(result, json(send("GET", path, owner, null), 200));
     }
 
+    private static final String ACCEPT_V1 = """
+            {"decision":"ACCEPT","proposalVersion":1}
+            """;
+    private static final String UPDATED_TERMS = """
+            {"repairWorks":[],"components":[],"diagnosis":"Inspection","estimatedDays":2}
+            """;
+
+    private RepairInfoRequest terms(int days) {
+        return new RepairInfoRequest(List.of(), List.of(), "Inspection", days, null);
+    }
+
+    // Не отпускаем первую транзакцию, пока PostgreSQL не подтвердит ожидание блокировки.
+    private HttpResponse<String> compete(Runnable first, Callable<HttpResponse<String>> second) throws Exception {
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            var response = transactions.execute(status -> {
+                first.run();
+                var pending = worker.submit(second);
+                await().pollInSameThread().atMost(Duration.ofSeconds(3)).until(() -> jdbc.queryForObject("""
+                        select exists (select 1 from pg_locks
+                            where not granted and pg_backend_pid() = any(pg_blocking_pids(pid)))
+                        """, Boolean.class));
+                return pending;
+            });
+            return response.get();
+        }
+    }
+
+    @Test
+    void concurrentEditMakesPendingConsentStale() throws Exception {
+        User owner = user(CLIENT, true);
+        User engineer = user(ENGINEER, true);
+        int id = create(user(ADMIN, true), owner);
+        String path = ORDERS + "/" + id;
+        service.publishProposal(engineer.getId(), id, terms(1));
+
+        var response = compete(
+                () -> service.publishProposal(engineer.getId(), id, terms(2)),
+                () -> send("POST", path + "/decision", owner, ACCEPT_V1));
+
+        assertEquals("STALE_PROPOSAL", json(response, 409).get("code").stringValue());
+        var order = json(send("GET", path, owner, null), 200);
+        assertEquals(2, order.get("proposalVersion").asLong());
+        assertEquals("WAITING_FOR_CLIENT", order.get("status").stringValue());
+        assertTrue(order.get("decision").isNull());
+    }
+
+    @Test
+    void concurrentConsentPreventsPendingEdit() throws Exception {
+        User owner = user(CLIENT, true);
+        User engineer = user(ENGINEER, true);
+        int id = create(user(ADMIN, true), owner);
+        String path = ORDERS + "/" + id;
+        service.publishProposal(engineer.getId(), id, terms(1));
+
+        var response = compete(
+                () -> service.decide(owner.getId(), id, ACCEPT, 1),
+                () -> send("PUT", path + "/proposal", engineer, UPDATED_TERMS));
+
+        assertEquals("PROPOSAL_CLOSED", json(response, 409).get("code").stringValue());
+        var order = json(send("GET", path, owner, null), 200);
+        assertEquals(1, order.get("proposalVersion").asLong());
+        assertEquals(1, order.get("proposal").get("estimatedDays").asInt());
+        assertEquals("REPAIRING", order.get("status").stringValue());
+    }
+
+    @Test
+    void concurrentDuplicateConsentReturnsTheSameDecision() throws Exception {
+        User owner = user(CLIENT, true);
+        int id = create(user(ADMIN, true), owner);
+        String path = ORDERS + "/" + id;
+        service.publishProposal(user(ENGINEER, true).getId(), id, terms(1));
+
+        var response = compete(
+                () -> service.decide(owner.getId(), id, ACCEPT, 1),
+                () -> send("POST", path + "/decision", owner, ACCEPT_V1));
+
+        var result = json(response, 200);
+        assertEquals("ACCEPT", result.get("decision").stringValue());
+        assertEquals("REPAIRING", result.get("status").stringValue());
+        assertEquals(result, json(send("GET", path, owner, null), 200));
+    }
+
+    @Test
+    void onlyEngineerCanChangePublishedTerms() throws Exception {
+        User owner = user(CLIENT, true);
+        User admin = user(ADMIN, true);
+        User engineer = user(ENGINEER, true);
+        int id = create(admin, owner);
+        String path = ORDERS + "/" + id;
+        service.publishProposal(engineer.getId(), id, terms(1));
+        var original = json(send("GET", path, owner, null), 200);
+
+        assertEquals(401, send("PUT", path + "/proposal", null, UPDATED_TERMS).statusCode());
+        for (User actor : List.of(owner, admin, user(SUPERUSER, true))) {
+            assertEquals(403, send("PUT", path + "/proposal", actor, UPDATED_TERMS).statusCode());
+        }
+        assertEquals(original, json(send("GET", path, owner, null), 200));
+        assertEquals(200, send("PUT", path + "/proposal", engineer, UPDATED_TERMS).statusCode());
+        assertEquals(2, json(send("GET", path, owner, null), 200).get("proposalVersion").asLong());
+    }
+
     @Test
     void onlyOwnerCanCancelDuringDiagnosis() throws Exception {
         User owner = user(CLIENT, true);
@@ -488,6 +599,19 @@ class RepairOrderApiTests {
     }
 
     @Test
+    void onlyVerifiedSuperuserCanGrantStaffRoles() throws Exception {
+        var client = user(CLIENT, true);
+        String path = "/api/user/" + client.getId() + "/roles/ENGINEER";
+        assertEquals(401, send("PUT", path, null, null).statusCode());
+        for (User actor : List.of(client, user(ADMIN, true), user(ENGINEER, true), user(SUPERUSER, false))) {
+            assertEquals(403, send("PUT", path, actor, null).statusCode());
+        }
+        assertEquals(403, send("GET", ORDERS + "/diagnostics", client, null).statusCode());
+        assertEquals(204, send("PUT", path, user(SUPERUSER, true), null).statusCode());
+        assertEquals(200, send("GET", ORDERS + "/diagnostics", client, null).statusCode());
+    }
+
+    @Test
     void onlyVerifiedSuperuserCanSearchAccounts() throws Exception {
         var target = user(CLIENT, true);
         String query = "/api/user?email=" + target.getEmail().substring(0, 20).toUpperCase();
@@ -539,6 +663,16 @@ class RepairOrderApiTests {
         org.mockito.Mockito.when(storage.read(UUID.fromString(photo))).thenReturn(jpeg.getValue());
         assertEquals(404, send("GET", path + "/" + photo, user(CLIENT, true), null).statusCode());
         assertEquals(200, send("GET", path + "/" + photo, owner, null).statusCode());
+        var engineer = user(ENGINEER, true);
+        String other = ORDERS + "/" + create(admin, owner) + "/photos/" + photo;
+        assertEquals(404, send("GET", other, engineer, null).statusCode());
+        assertEquals(200, send("GET", path + "/" + photo, engineer, null).statusCode());
+
+        var next = user(CLIENT, true);
+        service.updateClient(admin.getId(), id, next.getId());
+        assertEquals(404, send("GET", path, owner, null).statusCode());
+        assertEquals(404, send("GET", path + "/" + photo, owner, null).statusCode());
+        assertEquals(200, send("GET", path + "/" + photo, next, null).statusCode());
         publishDiagnosis(id);
         assertEquals(409, upload(path, admin, image.toByteArray()).statusCode());
     }

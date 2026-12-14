@@ -60,7 +60,7 @@ function NewOrder() {
             <h2>Новый заказ</h2>
             {client ? (
                 <div className="intake-row">
-                    <p>{client.email} · №{client.id}</p>
+                    <p>{client.email} [{client.id}]</p>
                     <button disabled={pending} onClick={() => setClient(null)}>Выбрать другого</button>
                 </div>
             ) : (

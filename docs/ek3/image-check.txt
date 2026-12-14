@@ -1,0 +1,5 @@
+image=sha256:c0c9ffcfa702219ba189eb5650daa0db13ea603f32d24663ed8b16961037dc4d user=app
+postgres=sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+postgres (PostgreSQL) 17.12
+pong HTTP 200
+anonymous GET /api/orders HTTP 401

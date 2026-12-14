@@ -1,0 +1,28 @@
+image=sha256:4519c8481fad61c223fd1511347a78586ef994ed0db0060f2d206837ff8685f1 user=app
+postgres=sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+postgres (PostgreSQL) 17.12
+0 anonymous GET /orders 401
+101 CLIENT POST /auth/login 200
+101 CLIENT GET /user/me 200
+102 CLIENT POST /auth/login 200
+102 CLIENT GET /user/me 200
+103 ADMIN POST /auth/login 200
+103 ADMIN GET /user/me 200
+104 ENGINEER POST /auth/login 200
+104 ENGINEER GET /user/me 200
+105 SUPERUSER POST /auth/login 200
+105 SUPERUSER GET /user/me 200
+103 ADMIN POST /orders 201
+104 ENGINEER GET /orders/diagnostics 200
+105 SUPERUSER GET /user 200
+101 CLIENT GET /orders/1 200
+102 CLIENT GET /orders/1 404
+102 CLIENT GET /orders 200
+Cookie only, without X-Requested-With
+105 SUPERUSER POST /auth/refresh 404
+105 SUPERUSER POST /auth/logout 404
+Cookie with X-Requested-With
+105 SUPERUSER POST /auth/refresh 200
+105 SUPERUSER POST /auth/logout 204
+105 SUPERUSER POST /auth/refresh 401
+PASS status, nosniff, no-store, JSON, private fields, roles, ownership, cookie flags, rotation, logout

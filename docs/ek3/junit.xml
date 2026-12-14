@@ -1,0 +1,51 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites>
+  <testsuite name="com.example.dedus.DedusApplicationTests" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-14T21:02:01.730Z" time="5.312">
+    <testcase name="bootstrapOnlyGrantsVerifiedUsersAndPreservesCatalog(UserRepository, JdbcTemplate)" classname="com.example.dedus.DedusApplicationTests" time="0.498" />
+  </testsuite>
+  <testsuite name="com.example.dedus.auth.AuthRateLimitTests" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-14T21:02:07.045Z" time="0.001">
+    <testcase name="countsEachActionAndAddressSeparately()" classname="com.example.dedus.auth.AuthRateLimitTests" time="0.0" />
+  </testsuite>
+  <testsuite name="com.example.dedus.auth.ChangePasswordTests" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T21:02:07.047Z" time="0.385">
+    <testcase name="replacesPasswordHash()" classname="com.example.dedus.auth.ChangePasswordTests" time="0.026" />
+    <testcase name="rejectsWrongCurrentPasswordAndKeepsHash()" classname="com.example.dedus.auth.ChangePasswordTests" time="0.007" />
+  </testsuite>
+  <testsuite name="com.example.dedus.auth.SessionApiTests" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-14T21:02:07.438Z" time="6.506">
+    <testcase name="duplicateRegistrationIsNeutralAndConfirmationBindsPassword()" classname="com.example.dedus.auth.SessionApiTests" time="1.154" />
+    <testcase name="unverifiedAccountCanRequestCodeWithoutPasswordButCannotLogin()" classname="com.example.dedus.auth.SessionApiTests" time="0.329" />
+    <testcase name="fiveWrongAttemptsLockEvenTheCorrectCode()" classname="com.example.dedus.auth.SessionApiTests" time="1.016" />
+    <testcase name="rotationRejectsReplayAndRevokesTheFamily()" classname="com.example.dedus.auth.SessionApiTests" time="0.291" />
+    <testcase name="logoutAndPasswordChangeRevokeRefreshTokens()" classname="com.example.dedus.auth.SessionApiTests" time="0.473" />
+    <testcase name="cookieAloneCannotRotateOrLogout()" classname="com.example.dedus.auth.SessionApiTests" time="0.264" />
+    <testcase name="expiredCodeCannotActivateAccount(JdbcTemplate)" classname="com.example.dedus.auth.SessionApiTests" time="0.34" />
+    <testcase name="resetIsSingleUseAndRevokesSessions()" classname="com.example.dedus.auth.SessionApiTests" time="0.757" />
+  </testsuite>
+  <testsuite name="com.example.dedus.order.RepairOrderApiTests" tests="23" skipped="0" failures="0" errors="0" timestamp="2026-12-14T21:02:13.946Z" time="7.204">
+    <testcase name="concurrentDuplicateConsentReturnsTheSameDecision()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.429" />
+    <testcase name="onlyEngineerCanChangePublishedTerms()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.26" />
+    <testcase name="queuesRespectRolesAndProposalRequiresDiagnosisAndDuration()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.292" />
+    <testcase name="onlyEngineersSeeTheActiveRepairQueue()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.234" />
+    <testcase name="onlyVerifiedSuperuserCanGrantStaffRoles()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.17" />
+    <testcase name="currentUserReturnsOnlyProfileAndCurrentRoles()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.1" />
+    <testcase name="onlyAdminCanFindEligibleClientsAndCreateOrders()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.464" />
+    <testcase name="notificationsFollowActualChangesAndRetryIndependently()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.309" />
+    <testcase name="onlyOwnerCanCancelDuringDiagnosis()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.16" />
+    <testcase name="clientsSeeOnlyTheirOrdersAndEngineersSeeTheDiagnosticQueue()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.322" />
+    <testcase name="concurrentEditMakesPendingConsentStale()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.25" />
+    <testcase name="photosRequireIntakeAndOrderAccess()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.439" />
+    <testcase name="catalogsReturnWorksAndComponentsToAuthorizedUsers()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.306" />
+    <testcase name="priceCoversAllUnitsAndChangesRequireNewConsent()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.387" />
+    <testcase name="adminCanCorrectIntakeAndOwnerOnlyDuringDiagnosis()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.196" />
+    <testcase name="orderInsertFailureRollsBackTheDevice()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.056" />
+    <testcase name="onlyVerifiedSuperuserCanSearchAccounts()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.123" />
+    <testcase name="concurrentConsentPreventsPendingEdit()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.246" />
+    <testcase name="onlyOwnerCanDeclinePublishedProposal()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.382" />
+    <testcase name="cannotCancelAfterDiagnosis()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.111" />
+    <testcase name="roleRevocationTakesEffectWithTheSameJwt()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.104" />
+    <testcase name="onlyEngineerCanCompleteAnActiveRepairOnce()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.211" />
+    <testcase name="ownerSeesPublishedTermsAndCanAcceptOnlyTheCurrentVersion()" classname="com.example.dedus.order.RepairOrderApiTests" time="0.258" />
+  </testsuite>
+  <testsuite name="com.example.dedus.order.photo.PhotoStorageTests" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-14T21:02:21.150Z" time="0.649">
+    <testcase name="usesSignedRequestsForOnePrivateObject()" classname="com.example.dedus.order.photo.PhotoStorageTests" time="0.648" />
+  </testsuite>
+</testsuites>

@@ -14,6 +14,7 @@
 | [SR-CLIENT-10](client/SR-CLIENT-10.md) | High |
 | [SR-CLIENT-11](client/SR-CLIENT-11.md) | High |
 | [SR-CLIENT-12](client/SR-CLIENT-12.md) | High |
+| [SR-CLIENT-13](client/SR-CLIENT-13.md) | High |
 | [SR-REPAIR-01](repair/SR-REPAIR-01.md) | Medium |
 | [SR-REPAIR-02](repair/SR-REPAIR-02.md) | High |
 | [SR-REPAIR-03](repair/SR-REPAIR-03.md) | High |

@@ -48,7 +48,7 @@ export interface OrderDetails extends Order {
 }
 
 export const repairStatusLabels: Record<RepairStatus, string> = {
-    DIAGNOSING: "Диагностика",
+    DIAGNOSING: "На диагностике",
     WAITING_FOR_CLIENT: "Ожидает вашего решения",
     REPAIRING: "В ремонте",
     READY: "Можно забрать",

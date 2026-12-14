@@ -17,7 +17,7 @@
     font-weight: 700;
 }
 
-.staff-page h2 {
+.staff-page h2:not(.order-list__item-model-label) {
     margin-top: 1rem;
     font-size: var(--text-lg);
 }
@@ -79,4 +79,22 @@
 
 .staff-page [role="alert"] {
     color: var(--color-error);
+}
+
+.staff-page .role-grant {
+    background: #d7f2df;
+    color: #155c31;
+}
+
+.staff-page .role-grant:hover {
+    background: #bce7c9;
+}
+
+.staff-page .role-revoke {
+    background: #fce0dd;
+    color: #922c25;
+}
+
+.staff-page .role-revoke:hover {
+    background: #facac5;
 }

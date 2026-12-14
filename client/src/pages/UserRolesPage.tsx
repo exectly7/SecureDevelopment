@@ -88,15 +88,19 @@ function RoleEditor() {
             {users?.length === 0 && <p>На этой странице нет пользователей</p>}
             {users?.map(user => (
                 <section key={user.id}>
-                    <h2>{user.email} · №{user.id}</h2>
+                    <h2>{user.email} [{user.id}]</h2>
                     <p>{user.roles.map(role => roleLabels[role]).join(", ")}</p>
                     {!user.emailVerified ? <p>Почта не подтверждена</p> : (
                         <div className="intake-row">
-                            {staffRoles.map(role => (
-                                <button key={role} disabled={pending} onClick={() => handleRole(user, role)}>
-                                    {user.roles.includes(role) ? "Отозвать" : "Назначить"} · {roleLabels[role]}
-                                </button>
-                            ))}
+                            {staffRoles.map(role => {
+                                const revoke = user.roles.includes(role);
+                                return (
+                                    <button key={role} className={revoke ? "role-revoke" : "role-grant"}
+                                            disabled={pending} onClick={() => handleRole(user, role)}>
+                                        {revoke ? "Отозвать" : "Назначить"} роль «{roleLabels[role]}»
+                                    </button>
+                                )
+                            })}
                         </div>
                     )}
                 </section>

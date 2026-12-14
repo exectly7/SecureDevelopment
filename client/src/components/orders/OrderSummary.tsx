@@ -7,7 +7,7 @@ export default function OrderSummary({order, engineer = false}: {order: OrderDet
 
     return (
         <>
-            <h1>Заказ №{order.id} · {order.model}</h1>
+            <h1>Заказ #{order.id}, {order.model}</h1>
             <time dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleString("ru-RU")}</time>
             <p>{waiting ? "Ожидает решения клиента" : repairStatusLabels[order.status]}</p>
             <h2>Описание проблемы</h2>

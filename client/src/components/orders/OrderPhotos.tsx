@@ -28,12 +28,12 @@ function Photo({order, id, index}: {order: number, id: string, index: number}) {
         };
     }, [order, id, request]);
 
-    if (failed) return <p>Фото №{index} недоступно</p>;
+    if (failed) return <p>Фото #{index} недоступно</p>;
     if (!url) return <p>Загрузка...</p>;
 
     return (
         <a href={url} target="_blank" rel="noreferrer">
-            <img src={url} alt={`Состояние устройства при приёмке, фото №${index}`}/>
+            <img src={url} alt={`Состояние устройства при приёмке, фото #${index}`}/>
         </a>
     )
 }
@@ -84,7 +84,7 @@ export default function OrderPhotos({order, editable = false}: {order: number, e
                 {photos.map((id, i) => <Photo key={id} order={order} id={id} index={i + 1}/>)}
             </div>
             {editable && photos.length < 6 && (
-                <label>До 6 фото · JPEG или PNG · до 5 МБ и 16 Мп каждое
+                <label>До 6 фото в формате JPEG или PNG, до 5 МБ и 16 Мп каждое
                     <input type="file" accept="image/jpeg,image/png" multiple disabled={pending} onChange={event => {
                         const files = Array.from(event.target.files ?? []);
                         event.target.value = "";
